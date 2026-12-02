@@ -3771,7 +3771,7 @@ const FC_IMP_RULES=[
   [/\b2\s?pac\b|oil[\s-]?based|solvent|enamel/i,'Oil/ solvent based paint'],
   [/\bpaint\b/i,'Water based paint'],
   [/render|stucco/i,'Facades (timber sheets) with finishes (stucco/ renders)'],
-  [/acrylic|perspex|plexiglas/i,'Acrylic/ Perspex'],
+  [/acrylic|perspex|plexiglas|solid surface|meganite|corian/i,'Acrylic/ Perspex'],
   [/\bacp\b|\bacm\b|alumin\w* composite|alucobond|probond|\bncp\b|non-combustible panel/i,'ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting'],
   [/polycarb|danpal|solasafe|tuffak|zenolex/i,'Various plastics - Polycarbonate'],
   [/self[\s-]?adhesive|\bsav\b|decal|controltac|graphic film|vinyl graphic|wrap film|vinyl wrap|di-?noc|overlaminate|frosting/i,'Graphics - Self-adhesive vinyl (SAV)'],
@@ -3788,12 +3788,12 @@ const FC_IMP_RULES=[
   [/engineered\s+(wood|timber)/i,'Engineered wood (MDF/ OSB/ LVL)'],
   [/fibre cement|cement sheet|cemintel|plasterboard|gyprock/i,'Fibre cement/ plasterboard'],
   [/stone|\btiles?\b|porcelain|ceramic|glass|travertine|sketch/i,'Stone/ tiles/ porcelain/ glass'],
-  [/treated|\blosp\b|\bh3\b/i,'Timber (treated/ solvent-based paint)'],
+  [/(?<!un)treated|\blosp\b|\bh3\b/i,'Timber (treated/ solvent-based paint)'],
   [/pine|mgp|timber|\bdar\b|framing|\bposts?\b(?!-)|beams?\b|moulding|\bwood|slat|veneer|blackbutt/i,'Timber (untreated/ water-based paint)'],
   [/\balu|\balloy\b|sculptform|ai panel/i,'Aluminium'],
   [/steel|stainless|colorbond|metal|brass|\biron\b|checker\s?plate|chequer\s?plate|tread\s?plate/i,'Steel/ Metals (not attached/ bonded to anything)'],
   [/\bpvc\b|rickyflex|reframe|xianyada|(?=.*banner)^(?!.*fabric)/i,'PVC banners (Sail track)'],
-  [/fabric|textile|drape|curtain|blind|shade cloth|awning|roof cover|leather|sheer|nettex|zepel|enviroscreen|carrflex|echo\s?panel|\bpet\b|hessian|\bjute\b|canvas|\bfelt\b|calico|scrim/i,'Textiles/ fabrics'],
+  [/fabric|textile|drape|curtain|blind|shade cloth|awning|roof cover|leather|sheer|nettex|zepel|enviroscreen|carrflex|echo\s?panel|\bpet\b|hessian|\bjute\b|canvas|\bfelt\b|calico|scrim|blankets?\b/i,'Textiles/ fabrics'],
   [/\bled\b|light/i,'e-waste'],
   [/corflute|protecta/i,'Signage – Corflute'],
   [/cardboard|paper/i,'Cardboard/ paper'],
@@ -3891,6 +3891,7 @@ function fcImpReadRegister(rows){
 }
 // Register rows -> forecast materials. Exact repeats (same material, finish and
 // location — e.g. one product listed under three headings) become one row.
+function fcMatIsEmpty(m){return !['detail','detailOther','materialName','assetName','vol','vunit'].some(k=>String((m&&m[k])||'').trim());}
 function fcImpMaterials(reg,precinctLocation){
   const seen=new Set(),mats=[],unmatched=[];
   for(const x of reg.rows){
@@ -3935,8 +3936,9 @@ function fcImpBuild(o){
   const res=(o.reg&&!blank)?fcImpMaterials(o.reg,loc):{mats:[],unmatched:[]};
   const warn=(o.warn||[]).slice();
   if(blank)warn.push('Register not completed (no locations or suppliers) — materials left for the builder to add.');
-  if(!res.mats.length){const m=newFcMat();m.precinctLocation=loc;res.mats.push(m);}
-  fc.materials=res.mats;
+  // No placeholder row: imports never create empty records. The forecast form adds a
+  // blank row on open (migrateForecast) when there are none.
+  fc.materials=res.mats.filter(m=>!fcMatIsEmpty(m));
   fc.importSource={file:o.file,sheet:o.sheet,at:Date.now()};
   if(!fc.profile.contactEmail)warn.push((fc.profile.org||'Main contact')+' has no email — no confirmation email will be sent until one is added.');
   if(fc.profile.bpOrg&&!fc.profile.bpContactEmail)warn.push('Build partner '+fc.profile.bpOrg+' has no email.');
@@ -4183,12 +4185,15 @@ function fcMatClass(name){
 const MAT_CATS=["Engineered wood", "MDF alternative", "Timber/ wood", "Composite panels (ACM/ ACP)", "SAV", "PVC banners", "Textiles/ fabrics", "Indoor flooring", "Outdoor flooring", "Paint & finishes", "Steel/ metals", "Aluminium", "Plastics & foam", "Linings & wall finishes", "Stone/ tiles/ glass", "Cardboard/ paper", "e-waste", "Stairs & ramps", "Signage", "Framing, facades & structures", "Planter boxes", "Other"];
 // AO Target Materials List product (ref) -> [Material category, Material line, forecast type]
 const TML_MAP={"71":["Engineered wood","Durra panel","Wall panels that do not have a finish"],"65":["Engineered wood","EGGER Eurodekor Feelwood MFC","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"64":["Engineered wood","EGGER Eurodekor MFC","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"66":["Engineered wood","EGGER Laminate (CPL)","Laminate/ HPL/ compact laminate"],"63":["Engineered wood","EGGER OSB 3","Engineered wood (MDF/ OSB/ LVL)"],"67":["Engineered wood","EGGER PerfectSense particleboard","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"55":["MDF alternative","EKOply recycled plastic board","Other single recyclable material"],"C5":["Engineered wood","Formply","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C7":["Engineered wood","LVL","Engineered wood (MDF/ OSB/ LVL)"],"56":["Engineered wood","Laminex Compact Laminate","Laminate/ HPL/ compact laminate"],"57":["Engineered wood","Laminex Decorated Particleboard","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"58":["Engineered wood","Laminex Raw Particleboard","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C19":["Engineered wood","MDF","Engineered wood (MDF/ OSB/ LVL)"],"C20":["Engineered wood","MDF","Engineered wood (MDF/ OSB/ LVL)"],"54":["Engineered wood","Melamine particleboard (LPM/ MFC)","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C6":["Engineered wood","Melamine particleboard (LPM/ MFC)","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"52":["Engineered wood","Paperock PLY","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"51":["Engineered wood","Paperock SOLID","Laminate/ HPL/ compact laminate"],"53":["Engineered wood","Paperock TACTILE","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C1":["Engineered wood","Particleboard/ chipboard","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C3":["Engineered wood","Plywood – marine","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C18":["Engineered wood","Plywood – non-structural","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C2":["Engineered wood","Plywood – structural","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"62":["Engineered wood","SELEX Plywood","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"68":["Engineered wood","Weathertex","Engineered wood (MDF/ OSB/ LVL)"],"C4":["Timber/ wood","MGP10 untreated pine","Timber (untreated/ water-based paint)"],"C8":["Timber/ wood","MGP10 untreated pine","Timber (untreated/ water-based paint)"],"C9":["Timber/ wood","MGP10 untreated pine","Timber (untreated/ water-based paint)"],"C22":["Timber/ wood","Treated pine (H2/ LOSP/ CCA)","Timber (treated/ solvent-based paint)"],"C12":["Composite panels (ACM/ ACP)","ACM/ ACP – AS 1530.1 rated","ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting"],"C29":["Composite panels (ACM/ ACP)","ACM/ ACP – not Aus standard","ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting"],"C15":["PVC banners","PVC banners (sail track)","PVC banners (Sail track)"],"C25":["SAV","SAV (vinyl)","Graphics - Self-adhesive vinyl (SAV)"],"C28":["SAV","Visionary Digital removable SAV","Graphics - Self-adhesive vinyl (SAV)"],"C13":["Textiles/ fabrics","Tetrik fabric","Textiles/ fabrics"],"C16":["Outdoor flooring","Astro turf","Astro turf"],"32":["Indoor flooring","Bolon ELEMENTS woven vinyl","Flooring – decking, vinyl or engineered wood"],"31":["Indoor flooring","Bolon RIFF woven vinyl","Flooring – decking, vinyl or engineered wood"],"C17":["Indoor flooring","Carpet tiles","Flooring - carpet"],"41":["Indoor flooring","DESSO Desert EcoBase carpet","Flooring - carpet"],"42":["Indoor flooring","DESSO Stratos EcoBase carpet","Flooring - carpet"],"C23":["Indoor flooring","Engineered wood flooring","Flooring – decking, vinyl or engineered wood"],"C24":["Outdoor flooring","Evolution Forest composite/ PVC decking","Flooring – decking, vinyl or engineered wood"],"26":["Indoor flooring","GH Corsica Oak engineered timber flooring","Flooring – decking, vinyl or engineered wood"],"27":["Indoor flooring","GH Curious Path broadloom carpet","Flooring - carpet"],"30":["Indoor flooring","GH Long Grain II carpet tiles","Flooring - carpet"],"29":["Indoor flooring","GH Netcorp wool broadloom","Flooring - carpet"],"28":["Indoor flooring","GH Thematic Thread carpet tiles","Flooring - carpet"],"59":["Indoor flooring","Laminex EnduraFloor (particleboard flooring)","Flooring – decking, vinyl or engineered wood"],"33":["Indoor flooring","Milliken Amplifier carpet","Flooring - carpet"],"34":["Indoor flooring","Milliken Distinct Forms carpet","Flooring - carpet"],"38":["Indoor flooring","Milliken Heavy Meta carpet","Flooring - carpet"],"35":["Indoor flooring","Milliken Major Frequency One carpet","Flooring - carpet"],"40":["Indoor flooring","Milliken Renasci flooring","Flooring – decking, vinyl or engineered wood"],"37":["Indoor flooring","Milliken Salt Lake carpet","Flooring - carpet"],"39":["Indoor flooring","Milliken Topiary LVT","Flooring – decking, vinyl or engineered wood"],"36":["Indoor flooring","Milliken Whale Song carpet","Flooring - carpet"],"45":["Indoor flooring","Tarkett Granit Safe.T","Flooring – decking, vinyl or engineered wood"],"43":["Indoor flooring","Tarkett iD Square LVT","Flooring – decking, vinyl or engineered wood"],"44":["Indoor flooring","Tarkett iD Tilt HIT LVT","Flooring – decking, vinyl or engineered wood"],"C27":["Paint & finishes","Dulux Enviro paint","Water based paint"],"C26":["Paint & finishes","FX Australia paint","Water based paint"],"60":["Paint & finishes","Paintback recycled paint","Water based paint"],"61":["Paint & finishes","Paintback recycled paint","Water based paint"],"C14":["Paint & finishes","Wattyl ID water-based","Water based paint"],"C10":["Steel/ metals","Bluescope steel","Steel/ Metals (not attached/ bonded to anything)"],"C11":["Aluminium","Aluminium","Aluminium"],"C21":["Plastics & foam","Foamex/ XPS hoarding sheets","XPS or polystyrene"]};
+// TML products that are a brand (own line): only reported as that brand when the
+// description doesn't say otherwise.
+const TML_BRAND=new Set(["26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","51","52","53","55","56","57","58","59","60","61","62","63","64","65","66","67","68","71","C10","C13","C14","C21","C24","C26","C27","C28"]);
 // Forecast field 3 type -> [Material category, Material line]
 const FC_TYPE_MAP={"Astro turf":["Outdoor flooring","Astro turf"],"Aluminium":["Aluminium","Aluminium"],"Cardboard/ paper":["Cardboard/ paper","Cardboard/ paper"],"Engineered wood (plywood/ chipboard/ formply/ melamine)":["Engineered wood","Ply/ chipboard/ formply/ melamine (unspecified)"],"e-waste":["e-waste","e-waste"],"Flooring - carpet":["Indoor flooring","Carpet"],"PVC banners (Sail track)":["PVC banners","PVC banners (sail track)"],"Textiles/ fabrics":["Textiles/ fabrics","Textiles/ fabrics"],"Timber (untreated/ water-based paint)":["Timber/ wood","Timber – untreated"],"Steel/ Metals (not attached/ bonded to anything)":["Steel/ metals","Steel/ metals"],"Stone/ tiles/ porcelain/ glass":["Stone/ tiles/ glass","Stone/ tiles/ porcelain/ glass"],"Various plastics - Polycarbonate":["Plastics & foam","Polycarbonate"],"Wall panels that do not have a finish":["Engineered wood","Wall panels – no finish"],"Water based paint":["Paint & finishes","Water-based paint"],"Other single recyclable material":["Other","Other – single recyclable material"],"ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting":["Composite panels (ACM/ ACP)","ACM/ ACP – standalone or separated"],"Facades (timber sheets) finished with removable SAV":["Engineered wood","Facade sheets – removable SAV finish"],"Other composite material we will separate to recycle":["Other","Other – composite, separated"],"Acrylic/ Perspex":["Plastics & foam","Acrylic/ Perspex"],"ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated":["Composite panels (ACM/ ACP)","ACM/ ACP – bonded, not separated"],"Engineered wood (MDF/ OSB/ LVL)":["Engineered wood","MDF/ OSB/ LVL (unspecified)"],"Facades (timber sheets) finished with SAV":["Engineered wood","Facade sheets – SAV finish"],"Facades (timber sheets) with finishes (stucco/ renders)":["Engineered wood","Facade sheets – render/ stucco finish"],"Fibre cement/ plasterboard":["Linings & wall finishes","Fibre cement/ plasterboard"],"Flooring – cork/ rubber":["Indoor flooring","Cork/ rubber flooring"],"Flooring – decking, vinyl or engineered wood":["Outdoor flooring","Decking, vinyl or engineered wood flooring"],"Graphics - Self-adhesive vinyl (SAV)":["SAV","SAV (vinyl)"],"Laminate/ HPL/ compact laminate":["Engineered wood","Laminate/ HPL/ compact laminate"],"Oil/ solvent based paint":["Paint & finishes","Oil/ solvent-based paint"],"Timber (treated/ solvent-based paint)":["Timber/ wood","Treated pine (H2/ LOSP/ CCA)"],"Signage – Corflute":["Signage","Corflute"],"Wallcoverings":["Linings & wall finishes","Wallcoverings"],"XPS or polystyrene":["Plastics & foam","Foamex/ XPS hoarding sheets"]};
 // Specific lines matched from wording: brands first, then generic products that have
 // their own line. [test, TML ref] or [test, [category, line, forecast type]].
 const MAT_LINE_RULES=[
-  [/illuminat|light\s?box|\bneon|\bled\s+sign|back\s?lit/i,['Signage','Illuminated sign','']],[/\bposters?\b/i,['Signage','Matte poster','']],
+  [/illuminat|light\s?box|\bneon|\bled\s+sign|back\s?lit/i,['Signage','Illuminated sign','']],[/core?flute/i,['Signage','Corflute','Signage – Corflute']],[/\bposters?\b/i,['Signage','Matte poster','']],
   [/weath\w*tex/i,'68'],[/\bdurr?a\s?panel|\bdurra\b/i,'71'],
   [/egger[^,;]*\bosb|\bosb\b[^,;]*egger/i,'63'],[/feelwood[^,;]*mfc|eurodekor[^,;]*feelwood/i,'65'],[/eurodekor/i,'64'],[/egger[^,;]*laminate|\bcpl\b/i,'66'],[/perfect\s?sense/i,'67'],
   [/eko\s?ply/i,'55'],[/paperock[^,;]*solid/i,'51'],[/paperock[^,;]*tactile/i,'53'],[/paperock/i,'52'],[/\bselex\b/i,'62'],
@@ -4201,9 +4206,9 @@ const MAT_LINE_RULES=[
   [/evolution forest/i,'C24'],[/tetrik/i,'C13'],[/foamex/i,'C21'],[/visionary[^,;]*(digital|sav|vinyl)/i,'C28'],[/paintback|\brwbp\b/i,'60'],[/dulux[^,;]*enviro/i,'C27'],[/wattyl[^,;]*\bid\b/i,'C14'],[/fx australia/i,'C26'],[/bluescope/i,'C10'],
   // ACM grade only where ACM/ ACP is named: AS 1530 fire ratings appear on all sorts of products
   [/^(?=.*\b(acm|acp)\b)(?=.*(not|non)[\s-]*(aus|australian)[\s-]*standard)/i,'C29'],[/^(?=.*\b(acm|acp)\b)(?=.*1530)/i,'C12'],
-  [/(h2|h3|h4|losp|cca|treated)[^,;]*pine|pine[^,;]*(h2|h3|h4|losp|cca|treated)/i,'C22'],[/\bmgp\s?10\b|untreated pine/i,'C8'],
+  [/(\bh2\b|\bh3\b|\bh4\b|losp|\bcca\b|(?<!un)treated)[^,;]*pine|pine[^,;]*(\bh2\b|\bh3\b|\bh4\b|losp|\bcca\b|(?<!un)treated)/i,'C22'],[/\bmgp\s?10\b|untreated pine/i,'C8'],
   [/marine\s*ply/i,'C3'],[/non[\s-]*structural\s*ply/i,'C18'],[/structural\s*ply/i,'C2'],[/form\s?ply/i,'C5'],
-  [/melamine[^,;]*(particle|chip)|(particle|chip)\s?board[^,;]*melamine|\blpm\b|\bmfc\b/i,'C6'],[/particle\s?board|chip\s?board/i,'C1'],
+  [/melamine[^,;]*(particle|chip|\bpb\b)|(particle|chip)\s?board[^,;]*melamine|\bpb\b[^,;]*melamine|\blpm\b|\bmfc\b/i,'C6'],[/particle\s?board|chip\s?board/i,'C1'],
   [/\bmdf\b/i,'C19'],[/\blvl\b/i,'C7'],[/\bosb\b/i,['Engineered wood','OSB','Engineered wood (MDF/ OSB/ LVL)']],
   [/\bply\b|plywood/i,['Engineered wood','Plywood – grade not given','Engineered wood (plywood/ chipboard/ formply/ melamine)']],
   [/astro|turf/i,'C16'],[/carpet\s?tile/i,'C17']
@@ -4270,11 +4275,11 @@ function matClassifyText(){
   const ts=[...arguments].map(t=>String(t||'').trim()).filter(Boolean);
   // planter boxes, arches, columns and anything naming a structure report under their
   // group even where a material is named too (agreed 2 Dec 2026)
-  for(const t of ts){const e=matPriority(t);if(e)return e;}
-  for(const t of ts){const r=matRuleLine(t);if(r)return r;}
+  for(const t of ts){const e=matPriority(t);if(e)return Object.assign({spec:true},e);}
+  for(const t of ts){const r=matRuleLine(t);if(r)return Object.assign({spec:true},r);}
   for(const t of ts){const ft=fcImpMatch(t,'');if(ft)return matTypeLine(ft,ts.join(' '));}
   for(const t of ts){const ref=matchTMLRef(t);if(ref&&TML_MAP[ref]){const x=TML_MAP[ref];return{cat:x[0],line:x[1],ftype:x[2]};}}
-  for(const t of ts){const e=matElement(t);if(e)return e;}
+  for(const t of ts){const e=matElement(t);if(e)return Object.assign({spec:true},e);}
   return null;
 }
 // Precinct application on one shared list (plans' list; the TML uses the same names).
@@ -4305,15 +4310,30 @@ function fcMatType(m){
   const c=matClassifyText(m.detailOther,m.materialName);
   return c?{cat:c.cat,name:c.line,ftype:c.ftype,raw:raw,how:'matched'}:{cat:'Other',name:raw||(m.detail?'Other':''),ftype:'',raw:raw,how:'other'};
 }
-// Plan material -> same shape. A TML pick uses the product's mapped line.
+// Plan material -> same shape. The description is reported over the TML ref (agreed
+// 2 Dec 2026: partners working off-template pick approximate refs, the description is
+// truer). The ref is used when there is no description, or the description names no
+// material. Where the description only gives a broad type that agrees with a generic
+// (non-brand) ref of the same forecast type, the ref's more specific line is kept,
+// e.g. "ACM 4mm" + C12 stays "ACM/ ACP – AS 1530.1 rated".
 function planMatType(m){
   const t=m.tmlRef&&m.tmlRef!=='OTHER'?TML.find(x=>x.ref===m.tmlRef):null;
-  const raw=String(m.name||'').trim()||(t?t.name:'')||String(m.cat||'').trim();
+  const desc=String(m.name||'').trim();
+  const raw=desc||(t?t.name:'')||String(m.cat||'').trim();
+  let r=null;
   if(t){
-    const x=TML_MAP[t.ref];if(x)return{cat:x[0],name:x[1],ftype:x[2],raw:raw,how:'list'};
-    const c=matClassifyText(t.name,m.name,t.cat);if(c)return{cat:c.cat,name:c.line,ftype:c.ftype,raw:raw,how:'list'};
+    const x=TML_MAP[t.ref];
+    if(x)r={cat:x[0],line:x[1],ftype:x[2]};
+    else{const c=matClassifyText(t.name,t.cat);if(c)r=c;}
   }
-  const c=matClassifyText(m.name,m.cat);
+  const d=desc?matClassifyText(desc):null;
+  if(r){
+    if(!d)return{cat:r.cat,name:r.line,ftype:r.ftype,raw:raw,how:'list',ref:t.ref};
+    if(!d.spec&&d.cat===r.cat&&d.ftype===r.ftype&&!TML_BRAND.has(t.ref))return{cat:r.cat,name:r.line,ftype:r.ftype,raw:raw,how:'list',ref:t.ref};
+    if(d.cat===r.cat&&d.line===r.line)return{cat:r.cat,name:r.line,ftype:r.ftype,raw:raw,how:'list',ref:t.ref};
+    return{cat:d.cat,name:d.line,ftype:d.ftype,raw:raw,how:'matched',ref:t.ref};
+  }
+  const c=d||matClassifyText(m.cat);
   return c?{cat:c.cat,name:c.line,ftype:c.ftype,raw:raw,how:'matched'}:{cat:'Other',name:raw,ftype:'',raw:raw,how:'other'};
 }
 // Kept for anything that still asks for a forecast type from free text.
@@ -4340,7 +4360,7 @@ function planLines(plans){
       for(const m of ((a&&a.materials)||[])){
         const mt=planMatType(m),name=mt.name;
         if(!name)continue;
-        out.push({org:org,role:role,bp:'',cat:mt.cat,name:name,ftype:mt.ftype,app:(x=>x&&x!=='Other'?x:(matElementApp([mt.raw,a.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||x))(matAppName(m.app)),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Plans',oth:mt.how==='other'});
+        out.push({org:org,role:role,bp:'',ref:mt.ref||'',cat:mt.cat,name:name,ftype:mt.ftype,app:(x=>x&&x!=='Other'?x:(matElementApp([mt.raw,a.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||x))(matAppName(m.app)),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Plans',oth:mt.how==='other'});
       }
     }
   }
@@ -4758,12 +4778,12 @@ function adminVolSheets(lines,o){
   const mt=(lines||[]).filter(l=>l.how==='matched');
   if(mt.length){
     const S4=[],M4=[];
-    S4.push({ht:30,c:[{v:'Matched descriptions  ·  '+mt.length,s:XS.title}].concat(Array(8).fill({s:XS.title}))});
-    S4.push({ht:20,c:[{v:'Entries typed in rather than picked from the list, reported under the material their wording matched. The submission itself is unchanged.',s:XS.sub}].concat(Array(8).fill({s:XS.sub}))});
-    M4.push('A1:I1','A2:I2');
-    S4.push({ht:30,c:['Entered as','Material category','Reported as','Business','Source','Precinct application','Volume','Unit','Expected status'].map(th)});
-    mt.slice().sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.name.localeCompare(b.name)||a.raw.localeCompare(b.raw)).forEach(l=>{const vn=fcVolNum(l.vol),u=fcUnitNorm(l.vunit);S4.push({c:[{v:l.raw,s:XS.td},{v:l.cat||'',s:XS.td},{v:l.name,s:XS.name},{v:l.org,s:XS.td},{v:l.src,s:XS.td},{v:l.app||'',s:XS.td},{v:vn!=null?vn*u.f:(l.vol||''),s:XS.num},{v:u.unit||l.vunit||'',s:XS.td},{v:l.stat||'',s:XS.td}]});});
-    sheets.push({name:'Matched descriptions',widths:[44,24,40,30,11,30,11,8,40],rows:S4,merges:M4,freeze:3,filter:'A3:I'+S4.length,tab:'1F8A4C'});
+    S4.push({ht:30,c:[{v:'Matched descriptions  ·  '+mt.length,s:XS.title}].concat(Array(9).fill({s:XS.title}))});
+    S4.push({ht:20,c:[{v:'Reported from the description: typed-in materials, and plan materials whose description says something other than the TML ref given. The submission itself is unchanged.',s:XS.sub}].concat(Array(9).fill({s:XS.sub}))});
+    M4.push('A1:J1','A2:J2');
+    S4.push({ht:30,c:['Entered as','Material category','Reported as','TML ref given (not used)','Business','Source','Precinct application','Volume','Unit','Expected status'].map(th)});
+    mt.slice().sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||a.name.localeCompare(b.name)||a.raw.localeCompare(b.raw)).forEach(l=>{const vn=fcVolNum(l.vol),u=fcUnitNorm(l.vunit);S4.push({c:[{v:l.raw,s:XS.td},{v:l.cat||'',s:XS.td},{v:l.name,s:XS.name},{v:l.ref?l.ref+(TML_MAP[l.ref]?' ('+TML_MAP[l.ref][1]+')':''):'',s:XS.td},{v:l.org,s:XS.td},{v:l.src,s:XS.td},{v:l.app||'',s:XS.td},{v:vn!=null?vn*u.f:(l.vol||''),s:XS.num},{v:u.unit||l.vunit||'',s:XS.td},{v:l.stat||'',s:XS.td}]});});
+    sheets.push({name:'Matched descriptions',widths:[44,24,40,34,30,11,30,11,8,40],rows:S4,merges:M4,freeze:3,filter:'A3:J'+S4.length,tab:'1F8A4C'});
   }
   // ── Entries still awaiting a volume ──
   if(rep.skipped.length){
@@ -6906,7 +6926,9 @@ function importPlanXLS(input){
       // Extract plan ID — value lives in B3 (label "PLAN_ID:" is in A3)
       const idCell=gv('B3');
       const idRow=gv('A3');
-      const existingId=idCell?idCell:(idRow.startsWith('PLAN_ID:')?idRow.slice(8).trim():null);
+      // The blank template ships B3 as "System generated": a label, not an ID.
+      const idPlaceholder=v=>/^(system\s*generated|required|optional|tbc)?$/i.test(String(v||'').trim());
+      const existingId=(idCell&&!idPlaceholder(idCell))?idCell:(idRow.startsWith('PLAN_ID:')&&!idPlaceholder(idRow.slice(8))?idRow.slice(8).trim():null);
 
       // Data integrity: if this upload is refreshing a specific plan loaded on the
       // Update tab, the Plan ID inside the file MUST match the one the user selected.
@@ -7035,7 +7057,37 @@ function importPlanXLS(input){
         sig2:     findCol(['ao photo 2 hash']),
         comments: findCol(['comments'])
       };
-      const cv=function(key,rr){const c=COL[key];return c?gv(c+rr):'';};
+      // A TML ref typed into a column with no "TML" header (people working off-template
+      // add one after Comments): adopt an unlabelled column whose filled cells are
+      // mostly real Target Materials List refs ("C20", "68"; "N/A" counts as blank).
+      const tmlRefNorm=function(v){
+        const t=String(v||'').trim();if(!t)return'';
+        if(/^other$/i.test(t))return'OTHER';
+        if(/^(n\/?a|na|none|nil|-+|tbc|tba|0)$/i.test(t))return'';
+        const hit=TML.find(function(x){return String(x.ref).toUpperCase()===t.toUpperCase();});
+        return hit?hit.ref:'';
+      };
+      if(!COL.tmlRef){
+        const used=new Set(Object.values(COL).filter(Boolean));
+        let best=null,bestN=0;
+        HDR_COLS.forEach(function(c){
+          if(used.has(c)||gv(c+'16'))return;
+          let refs=0,filled=0;
+          for(let rr=17;rr<617;rr++){const v=gv(c+rr);if(!v||/^(n\/?a|na|none|-+|tbc|tba)$/i.test(v))continue;filled++;if(tmlRefNorm(v))refs++;}
+          if(refs>=3&&refs>=filled*0.8&&refs>bestN){best=c;bestN=refs;}
+        });
+        if(best)COL.tmlRef=best;
+      }
+      // Template defaults are not content: dropdowns left on "Select status"/ "Select…",
+      // and the new-serial formula's 0 on rows nobody filled in. Without this, every one
+      // of the template's ~600 blank rows imported as an empty material.
+      const cv=function(key,rr){
+        const c=COL[key];if(!c)return'';
+        const v=gv(c+rr);
+        if(/^select\b/i.test(v))return'';
+        if((key==='serial'||key==='serialNew')&&/^0+$/.test(v))return'';
+        return v;
+      };
       const appNorm=function(v){if(!v)return'';const lo=String(v).toLowerCase().trim();for(let qi=0;qi<PREC_APPS_TA.length;qi++){if(PREC_APPS_TA[qi].toLowerCase()===lo)return PREC_APPS_TA[qi];}return v;};
 
       // ── Preserve identity across a self-service "update from XLS" re-import ──────
@@ -7111,7 +7163,7 @@ function importPlanXLS(input){
         const assetName   =cv('assetName',r);
         const desc        =cv('desc',r);
         const noOfItems   =cv('noItems',r);
-        const tmlRefRaw   =cv('tmlRef',r);
+        const tmlRefRaw   =tmlRefNorm(cv('tmlRef',r)); // unknown/ N/A refs fall back to the name match below
         const matName     =cv('matName',r);
         const app         =cv('app',r);
         const volRaw      =cv('vol',r);
@@ -7196,7 +7248,7 @@ function importPlanXLS(input){
         );
         r++;
       }
-      plan.assets=backfillAssetIds(assetOrder.map(function(n){return assetMap[n];}));
+      plan.assets=backfillAssetIds(dropEmptyPlanRecords(assetOrder.map(function(n){return assetMap[n];})));
       const lastDataRow=r;
 
       // Parse audit rows 53 onwards
@@ -8242,6 +8294,23 @@ function cleanImageRef(v){
   return s;
 }
 
+// Imports must never create empty records (rule, 2 Dec 2026). A material with nothing
+// in it is dropped; an asset with no identity and no materials is dropped; an asset
+// that has a name but no material details keeps the form's one blank material row
+// (the form always shows at least one).
+function planMatIsEmpty(m){return !['name','tmlRef','vol','vunit','stat','outcome','app','statTakeBack'].some(k=>String((m&&m[k])||'').trim());}
+function planAssetHasIdentity(a){return ['assetName','desc','serialNumber','serialNumberNew','prec','builderSupplier','yearBuilt','imageRef','imageUrl'].some(k=>String((a&&a[k])||'').trim())||(String((a&&a.assetId)||'').trim()&&String(a.assetId).trim().toUpperCase()!==ASSET_ID_TBC);}
+function dropEmptyPlanRecords(assets){
+  return (assets||[]).filter(Boolean).map(function(a){
+    a.materials=(a.materials||[]).filter(m=>!planMatIsEmpty(m));
+    return a;
+  }).filter(function(a){
+    if(a.materials.length)return true;
+    if(!planAssetHasIdentity(a))return false;
+    a.materials=[newAssetMat({vunit:''})];
+    return true;
+  });
+}
 function backfillAssetIds(assets){
   const arr=assets||[];
   for(const a of arr){
