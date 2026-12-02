@@ -4180,7 +4180,7 @@ function fcMatClass(name){
 // (never rolled up); generic products share a line. Precinct application is a second
 // dimension (filter). The forecast field 3 type is kept per entry for its pathway class.
 // Applied when the report is built: what the partner entered is never changed.
-const MAT_CATS=["Engineered wood", "MDF alternative", "Timber/ wood", "Composite panels (ACM/ ACP)", "SAV", "PVC banners", "Textiles/ fabrics", "Indoor flooring", "Outdoor flooring", "Paint & finishes", "Steel/ metals", "Aluminium", "Plastics & foam", "Linings & wall finishes", "Stone/ tiles/ glass", "Cardboard/ paper", "e-waste", "Stairs & ramps", "Signage", "Framing, facades & structures", "Other"];
+const MAT_CATS=["Engineered wood", "MDF alternative", "Timber/ wood", "Composite panels (ACM/ ACP)", "SAV", "PVC banners", "Textiles/ fabrics", "Indoor flooring", "Outdoor flooring", "Paint & finishes", "Steel/ metals", "Aluminium", "Plastics & foam", "Linings & wall finishes", "Stone/ tiles/ glass", "Cardboard/ paper", "e-waste", "Stairs & ramps", "Signage", "Framing, facades & structures", "Planter boxes", "Other"];
 // AO Target Materials List product (ref) -> [Material category, Material line, forecast type]
 const TML_MAP={"71":["Engineered wood","Durra panel","Wall panels that do not have a finish"],"65":["Engineered wood","EGGER Eurodekor Feelwood MFC","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"64":["Engineered wood","EGGER Eurodekor MFC","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"66":["Engineered wood","EGGER Laminate (CPL)","Laminate/ HPL/ compact laminate"],"63":["Engineered wood","EGGER OSB 3","Engineered wood (MDF/ OSB/ LVL)"],"67":["Engineered wood","EGGER PerfectSense particleboard","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"55":["MDF alternative","EKOply recycled plastic board","Other single recyclable material"],"C5":["Engineered wood","Formply","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C7":["Engineered wood","LVL","Engineered wood (MDF/ OSB/ LVL)"],"56":["Engineered wood","Laminex Compact Laminate","Laminate/ HPL/ compact laminate"],"57":["Engineered wood","Laminex Decorated Particleboard","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"58":["Engineered wood","Laminex Raw Particleboard","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C19":["Engineered wood","MDF","Engineered wood (MDF/ OSB/ LVL)"],"C20":["Engineered wood","MDF","Engineered wood (MDF/ OSB/ LVL)"],"54":["Engineered wood","Melamine particleboard (LPM/ MFC)","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C6":["Engineered wood","Melamine particleboard (LPM/ MFC)","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"52":["Engineered wood","Paperock PLY","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"51":["Engineered wood","Paperock SOLID","Laminate/ HPL/ compact laminate"],"53":["Engineered wood","Paperock TACTILE","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C1":["Engineered wood","Particleboard/ chipboard","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C3":["Engineered wood","Plywood – marine","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C18":["Engineered wood","Plywood – non-structural","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"C2":["Engineered wood","Plywood – structural","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"62":["Engineered wood","SELEX Plywood","Engineered wood (plywood/ chipboard/ formply/ melamine)"],"68":["Engineered wood","Weathertex","Engineered wood (MDF/ OSB/ LVL)"],"C4":["Timber/ wood","MGP10 untreated pine","Timber (untreated/ water-based paint)"],"C8":["Timber/ wood","MGP10 untreated pine","Timber (untreated/ water-based paint)"],"C9":["Timber/ wood","MGP10 untreated pine","Timber (untreated/ water-based paint)"],"C22":["Timber/ wood","Treated pine (H2/ LOSP/ CCA)","Timber (treated/ solvent-based paint)"],"C12":["Composite panels (ACM/ ACP)","ACM/ ACP – AS 1530.1 rated","ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting"],"C29":["Composite panels (ACM/ ACP)","ACM/ ACP – not Aus standard","ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting"],"C15":["PVC banners","PVC banners (sail track)","PVC banners (Sail track)"],"C25":["SAV","SAV (vinyl)","Graphics - Self-adhesive vinyl (SAV)"],"C28":["SAV","Visionary Digital removable SAV","Graphics - Self-adhesive vinyl (SAV)"],"C13":["Textiles/ fabrics","Tetrik fabric","Textiles/ fabrics"],"C16":["Outdoor flooring","Astro turf","Astro turf"],"32":["Indoor flooring","Bolon ELEMENTS woven vinyl","Flooring – decking, vinyl or engineered wood"],"31":["Indoor flooring","Bolon RIFF woven vinyl","Flooring – decking, vinyl or engineered wood"],"C17":["Indoor flooring","Carpet tiles","Flooring - carpet"],"41":["Indoor flooring","DESSO Desert EcoBase carpet","Flooring - carpet"],"42":["Indoor flooring","DESSO Stratos EcoBase carpet","Flooring - carpet"],"C23":["Indoor flooring","Engineered wood flooring","Flooring – decking, vinyl or engineered wood"],"C24":["Outdoor flooring","Evolution Forest composite/ PVC decking","Flooring – decking, vinyl or engineered wood"],"26":["Indoor flooring","GH Corsica Oak engineered timber flooring","Flooring – decking, vinyl or engineered wood"],"27":["Indoor flooring","GH Curious Path broadloom carpet","Flooring - carpet"],"30":["Indoor flooring","GH Long Grain II carpet tiles","Flooring - carpet"],"29":["Indoor flooring","GH Netcorp wool broadloom","Flooring - carpet"],"28":["Indoor flooring","GH Thematic Thread carpet tiles","Flooring - carpet"],"59":["Indoor flooring","Laminex EnduraFloor (particleboard flooring)","Flooring – decking, vinyl or engineered wood"],"33":["Indoor flooring","Milliken Amplifier carpet","Flooring - carpet"],"34":["Indoor flooring","Milliken Distinct Forms carpet","Flooring - carpet"],"38":["Indoor flooring","Milliken Heavy Meta carpet","Flooring - carpet"],"35":["Indoor flooring","Milliken Major Frequency One carpet","Flooring - carpet"],"40":["Indoor flooring","Milliken Renasci flooring","Flooring – decking, vinyl or engineered wood"],"37":["Indoor flooring","Milliken Salt Lake carpet","Flooring - carpet"],"39":["Indoor flooring","Milliken Topiary LVT","Flooring – decking, vinyl or engineered wood"],"36":["Indoor flooring","Milliken Whale Song carpet","Flooring - carpet"],"45":["Indoor flooring","Tarkett Granit Safe.T","Flooring – decking, vinyl or engineered wood"],"43":["Indoor flooring","Tarkett iD Square LVT","Flooring – decking, vinyl or engineered wood"],"44":["Indoor flooring","Tarkett iD Tilt HIT LVT","Flooring – decking, vinyl or engineered wood"],"C27":["Paint & finishes","Dulux Enviro paint","Water based paint"],"C26":["Paint & finishes","FX Australia paint","Water based paint"],"60":["Paint & finishes","Paintback recycled paint","Water based paint"],"61":["Paint & finishes","Paintback recycled paint","Water based paint"],"C14":["Paint & finishes","Wattyl ID water-based","Water based paint"],"C10":["Steel/ metals","Bluescope steel","Steel/ Metals (not attached/ bonded to anything)"],"C11":["Aluminium","Aluminium","Aluminium"],"C21":["Plastics & foam","Foamex/ XPS hoarding sheets","XPS or polystyrene"]};
 // Forecast field 3 type -> [Material category, Material line]
@@ -4211,6 +4211,9 @@ const MAT_LINE_RULES=[
 // Element groups (agreed 2 Dec 2026): entries that describe an element but name no
 // material go here instead of "Other". [test, line, category, reporting application]
 const MAT_ELEMENT_RULES=[
+  [/planter|plant\s?box|garden\s?bed|raised\s?bed/i,'Planter boxes','Planter boxes','Furniture & pots'],
+  [/\barch(es|ed|way|ways)?\b/i,'Arches','Framing, facades & structures','Framing & structures'],
+  [/\bcolumns?\b/i,'Columns','Framing, facades & structures','Framing & structures'],
   [/stair\s?nos(e|ing)/i,'Stair nosing','Stairs & ramps','Stairs & ramps'],
   [/hand\s?rails?|\brails?\b|balustrad/i,'Handrails & rails','Stairs & ramps','Stairs & ramps'],
   [/\bramps?\b/i,'Ramps','Stairs & ramps','Stairs & ramps'],
@@ -4227,6 +4230,13 @@ const MAT_ELEMENT_RULES=[
 function matElement(text){
   const t=String(text||'');if(!t.trim())return null;
   for(const [re,line,cat,app] of MAT_ELEMENT_RULES)if(re.test(t))return{cat:cat,line:line,ftype:'',app:app};
+  return null;
+}
+function matPriority(t){
+  if(/planter|plant\s?box|garden\s?bed|raised\s?bed/i.test(t))return matElement('planter');
+  if(/\barch(es|ed|way|ways)?\b/i.test(t))return matElement('arches');
+  if(/\bcolumns?\b/i.test(t))return matElement('columns');
+  if(/\bstructures?\b/i.test(t))return matElement(/entrance/i.test(t)?'entrance':'structure');
   return null;
 }
 // Reporting application read from element wording, for entries with none given.
@@ -4258,9 +4268,9 @@ function matTypeLine(ftype,text){
 // the TML matcher; null when the wording names no clear material (stays "Other").
 function matClassifyText(){
   const ts=[...arguments].map(t=>String(t||'').trim()).filter(Boolean);
-  // any description naming a structure reports under Framing, facades & structures,
-  // even where a material is named too (agreed 2 Dec 2026)
-  for(const t of ts){if(/\bstructures?\b/i.test(t)){const e=matElement(/entrance/i.test(t)?t:'structure');if(e)return e;}}
+  // planter boxes, arches, columns and anything naming a structure report under their
+  // group even where a material is named too (agreed 2 Dec 2026)
+  for(const t of ts){const e=matPriority(t);if(e)return e;}
   for(const t of ts){const r=matRuleLine(t);if(r)return r;}
   for(const t of ts){const ft=fcImpMatch(t,'');if(ft)return matTypeLine(ft,ts.join(' '));}
   for(const t of ts){const ref=matchTMLRef(t);if(ref&&TML_MAP[ref]){const x=TML_MAP[ref];return{cat:x[0],line:x[1],ftype:x[2]};}}
@@ -4463,8 +4473,8 @@ function adminFcToggleVol(tr){
 // with no AO Target List match or category) each carry their own free-text name, so
 // they scatter into many one-off rows. With the roll-up on (default) they sit under one
 // "Other" row and the expand arrow lists each material.
-function adminOtherRollup(){return sessionStorage.getItem('adminOtherRollup')!=='off';}
-function adminSetOtherRollup(on){sessionStorage.setItem('adminOtherRollup',on?'on':'off');adminVolRerender();}
+// Always on (the toggle was removed 2 Dec 2026): the "Other" row's expand arrow lists each material.
+function adminOtherRollup(){return true;}
 function rollupLines(lines){
   if(!adminOtherRollup())return lines||[];
   return (lines||[]).map(l=>l.oth?Object.assign({},l,{cat:'Other',name:'Other',sub:l.name,cls:'',rolled:true}):l);
@@ -4652,7 +4662,7 @@ function adminVolSheets(lines,o){
   const model=mode==='common'?cntModel(rep,flt,biz):volModel(rep,flt,biz);
   const groups=volCatGroups(model,mode,flt);
   const fltName={all:'All pathways',offsite:'Reuse only',takeback:'AO take-back only',waste:'Mixed waste only',unsure:'Unsure only'}[flt]||'All pathways';
-  const ctx=[o.viewName,o.yearName,o.appName||'All precinct applications',mode==='common'?'Most common':'Known volume',fltName,o.roll?'"Other" rolled up':'"Other" listed individually','Exported '+o.date].join('  ·  ');
+  const ctx=[o.viewName,o.yearName,o.appName||'All precinct applications',mode==='common'?'Most common':'Known volume',fltName,'Exported '+o.date].join('  ·  ');
   const NUMH=new Set(['Rank','Entries','Volume','Reuse','Take-back','Waste','Unsure','No status','With a volume','Known volume','Materials']);
   const th=v=>({v:v,s:NUMH.has(v)&&v!=='Rank'?XS.thR:XS.th});
   const pk=['offsite','takeback','waste','unsure'],pS={offsite:[XS.gNum,XS.gInt],takeback:[XS.gNum,XS.gInt],waste:[XS.rNum,XS.rInt],unsure:[XS.aNum,XS.aInt]};
@@ -4871,7 +4881,6 @@ function adminVolumesHtml(linesAll,top){
   h+='<span style="display:inline-flex;border:1.5px solid #0C1B47;border-radius:20px;overflow:hidden;margin-right:6px">'+seg('volume','Known volume')+seg('common','Most common')+'</span>';
   const chip=(k,l)=>'<button onclick="adminFcSetFilter(&#39;'+k+'&#39;)" style="font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;cursor:pointer;border:1.5px solid '+(flt===k?'#0091D2':'#d0cdc7')+';background:'+(flt===k?'#0091D2':'#fff')+';color:'+(flt===k?'#fff':'#555')+'">'+l+'</button>';
   h+='<span style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em">Filter</span>'+chip('all','All')+chip('offsite','Reuse')+chip('takeback','Take-back')+chip('waste','Waste')+chip('unsure','Unsure');
-  if(nOth)h+='<button class="vol-roll" onclick="adminSetOtherRollup('+(roll?0:1)+')" title="'+(roll?'Showing every material not on the list under one &ldquo;Other&rdquo; row. Click to list each one separately.':'Listing every material not on the list separately. Click to roll them up under &ldquo;Other&rdquo;.')+'" style="display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;padding:4px 12px 4px 5px;border-radius:20px;cursor:pointer;border:1.5px solid '+(roll?'#0C1B47':'#d0cdc7')+';background:#fff;color:'+(roll?'#0C1B47':'#555')+'"><span style="position:relative;display:inline-block;width:28px;height:16px;border-radius:99px;background:'+(roll?'#0091D2':'#c5ccd3')+'"><span style="position:absolute;top:2px;left:'+(roll?14:2)+'px;width:12px;height:12px;border-radius:50%;background:#fff"></span></span>Roll up &ldquo;Other&rdquo; ('+nOth+')</button>';
   h+='<button onclick="exportAdminVolumesXLSX()" style="font-size:12px;font-weight:700;padding:6px 14px;border:1px solid #0091D2;color:#0091D2;background:#EEF5FF;border-radius:7px;cursor:pointer">Export report (Excel)</button>';
   h+='</div>';
   if(!S._fcVolOpen)S._fcVolOpen={};
