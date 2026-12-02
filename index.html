@@ -1346,7 +1346,8 @@ function safeId(v){v=String(v==null?'':v).trim();return SAFE_ID_RE.test(v)?v:uid
 // URLs rendered into src/href: allow https, blob (local preview) and base64 image data URLs only.
 function safeUrl(u){u=String(u||'').trim();if(/^https:\/\//i.test(u)||/^blob:/i.test(u)||/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(u))return u;return'';}
 // Normalise asset/material ids on any plan or forecast entering the app (cloud, local, import).
-function sanitizeIds(p){if(!p||typeof p!=='object')return p;(Array.isArray(p.assets)?p.assets:[]).forEach(function(a){if(!a)return;a.id=safeId(a.id);(Array.isArray(a.materials)?a.materials:[]).forEach(function(m){if(m)m.id=safeId(m.id);});});(Array.isArray(p.materials)?p.materials:[]).forEach(function(m){if(m&&typeof m==='object')m.id=safeId(m.id);});return p;}
+// Duplicate ids break the form (clicking one asset opens another), so a repeat gets a fresh id.
+function sanitizeIds(p){if(!p||typeof p!=='object')return p;const seenA={},seenM={};(Array.isArray(p.assets)?p.assets:[]).forEach(function(a){if(!a)return;a.id=safeId(a.id);if(seenA[a.id])a.id=uid();seenA[a.id]=1;(Array.isArray(a.materials)?a.materials:[]).forEach(function(m){if(!m)return;m.id=safeId(m.id);if(seenM[m.id])m.id=uid();seenM[m.id]=1;});});(Array.isArray(p.materials)?p.materials:[]).forEach(function(m){if(m&&typeof m==='object')m.id=safeId(m.id);});return p;}
 function uid(){var CH="0123456789abcdefghijklmnopqrstuvwxyz",out=[],buf=new Uint8Array(24);if(typeof crypto!=="undefined"&&crypto.getRandomValues){crypto.getRandomValues(buf);}else{for(var i=0;i<buf.length;i++)buf[i]=Math.floor(Math.random()*256);}for(var j=0;j<buf.length&&out.length<16;j++){if(buf[j]<252)out.push(CH.charAt(buf[j]%36));}while(out.length<16)out.push(CH.charAt(Math.floor(Math.random()*36)));return out.join("");}
 function fmtDate(ts){if(!ts)return'never';return new Date(ts).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'})}
 function fmtAUDate(d){if(!d)return'-';const parts=d.split('-');if(parts.length===3)return parts[2]+'/'+parts[1]+'/'+parts[0];return d;}
@@ -2682,6 +2683,8 @@ function fcDetailGaps(fc){
 function fcGapBanner(){
   if(!fcFlagGaps()){
     // Partner's own forecast: list the materials missing required fields, each a jump link.
+    // Not shown (Dec 2026): the "Missing" tag on each material and red outlines do the job.
+    return '<div id="fc-gap-banner"></div>';
     const fc=S.fc&&S.fc.draft;
     if(!fc||!fcShowGaps()||S.fc.stage==='details')return '<div id="fc-gap-banner"></div>';
     const mats=fc.materials||[],list=[];
@@ -5698,7 +5701,7 @@ function planNeedsBiz(){return !(S.plan&&S.plan.roleType==='TA');}
 // Unit carries a * on every plan except TA-type plans.
 function planNeedsUnit(){return true;}
 // Red border on an empty required plan field, once a Next has failed on this plan.
-function planMiss(v){return (S._planShowErr&&S.plan&&S._planShowErr===S.plan.id&&!String(v||'').trim())?' style="border-color:#dc2626"':'';}
+function planMiss(v){return (S.plan&&planShowGaps()&&!String(v||'').trim())?' style="border-color:#dc2626"':'';}
 // Per-question check mirrors saveAbout()'s required list and email rule, scoped to the
 // fields on the current panel. saveAbout() still runs in full on the last question.
 const ABQ_REQ={
@@ -7214,7 +7217,7 @@ function importPlanXLS(input){
       // identity fields on every one of its material rows, so consecutive rows sharing
       // a signature belong to the same asset. Without this, treating 'TBC' as blank
       // would split a multi-material asset into one asset per material row.
-      let runSig='',runKey='',lastKey='';
+      let runSig='',runKey='',lastKey='',runMats=new Set();
       while(r<6000){
         const serialNumber=cv('serial',r);
         const serialNew  =cv('serialNew',r);
@@ -7250,14 +7253,21 @@ function importPlanXLS(input){
         // AO Link Key groups an asset's material rows exactly when our own export
         // wrote it. Real Asset# is the next best key. With neither ('TBC' or blank)
         // fall back to grouping consecutive rows that repeat the same asset identity.
-        // TA migration: one row = one asset (flat inventory).
+        // Admin (TA) upload: a flat inventory is one row = one asset, but a partner plan repeats
+        // the asset's name on each material row. So consecutive rows with the same identity are
+        // one asset *unless* they repeat a material already in that asset (= identical items).
         const realNum=realAssetId(assetNumRaw);
         const rowSig=identSig(prec,assetName,serialNumber)+'|'+String(desc||'').trim().toLowerCase();
         let key;
         const contRow=!!lastKey&&!serialNumber&&!serialNew&&!assetNumRaw&&!precRaw&&!assetName&&!desc&&!linkKey&&!!(matName||volRaw||stat||app||tmlRefRaw);
         if(contRow){key=lastKey;}
-        else if(taUpload){key='R:'+r;runSig='';runKey='';}
         else if(linkKey){key='K:'+linkKey;runSig='';runKey='';}
+        else if(taUpload){
+          const mk=(String(matName||'')+'|'+String(tmlRefRaw||'')).trim().toLowerCase();
+          if(runKey&&rowSig===runSig&&rowSig!=='|||'&&!runMats.has(mk)){key=runKey;}
+          else{key='R:'+r;runSig=rowSig;runKey=(rowSig==='|||')?'':key;runMats=new Set();}
+          runMats.add(mk);
+        }
         else if(realNum){key='A:'+realNum;runSig='';runKey='';}
         else if(runKey&&rowSig===runSig&&rowSig!=='|||'){key=runKey;}
         else {key='R:'+r;runSig=rowSig;runKey=(rowSig==='|||')?'':key;}
@@ -7271,7 +7281,9 @@ function importPlanXLS(input){
           // way a routine spreadsheet update can never silently disconnect a photo.
           const p1=String(photo1Path||'').trim()||(prior&&prior.imagePath)||'';
           const p2=String(photo2Path||'').trim()||(prior&&prior.image2Path)||'';
-          assetMap[key]={id:(prior&&prior.id)||(SAFE_ID_RE.test(String(linkKey||'').trim())?String(linkKey).trim():'')||uid(),expanded:(prior&&prior.expanded)||false,_srcRow:r,serialNumber:clamp(serialNumber,1000),serialNumberNew:clamp(serialNew,1000),assetId:clamp(assetNumRaw,100),
+          let newId=(prior&&prior.id)||(SAFE_ID_RE.test(String(linkKey||'').trim())?String(linkKey).trim():'')||uid();
+          if(Object.keys(assetMap).some(k=>assetMap[k].id===newId))newId=uid();
+          assetMap[key]={id:newId,expanded:(prior&&prior.expanded)||false,_srcRow:r,serialNumber:clamp(serialNumber,1000),serialNumberNew:clamp(serialNew,1000),assetId:clamp(assetNumRaw,100),
             prec:clamp(prec,100),precCustom:(prior&&prior.precCustom)||'',assetName:clamp(assetName,200),desc:clamp(desc,500),
             noOfItems:clamp(noOfItems,30),yearBuilt:clamp(yearBuilt,20),
             builderSupplier:clamp(builder,200),comments:clamp(comments,500),
@@ -8085,8 +8097,8 @@ function goNext(){
       (S.plan.assets||[]).forEach(a=>{const hd=document.querySelector('#ac-'+a.id+' .acard-hd');if(hd)hd.innerHTML=acHeadInner(a);});
       planGapRefresh();
       const nA=(S.plan.assets||[]).filter(a=>planAssetGaps(a).n).length;
-      showToast(errors.length+' required field'+(errors.length>1?'s':'')+' missing in '+nA+' asset'+(nA===1?'':'s')+' — they are listed at the top of this page.');
-      const gb=document.getElementById('plan-gap-banner');if(gb&&gb.scrollIntoView)gb.scrollIntoView({behavior:'smooth',block:'start'});
+      showToast(errors.length+' required field'+(errors.length>1?'s':'')+' missing in '+nA+' asset'+(nA===1?'':'s')+' — tagged "Missing" and outlined in red.');
+      const fm=document.querySelector('.acard .ac-miss');const fc=fm&&fm.closest('.acard');if(fc&&fc.scrollIntoView)fc.scrollIntoView({behavior:'smooth',block:'start'});
       console.warn('Asset validation errors:',errors);
       return;
     }
@@ -8494,12 +8506,27 @@ function acHeadInner(a,i){
 function acHeadRefresh(aid){
   const a=(S.plan.assets||[]).find(x=>x.id===aid);const hd=document.querySelector('#ac-'+aid+' .acard-hd');
   if(a&&hd)hd.innerHTML=acHeadInner(a);
+  if(a)planOutlineAsset(a);
   planGapRefresh();
+}
+// Thin red outline on each empty required field of one asset; cleared as soon as it's filled.
+function planOutlineAsset(a){
+  if(!a||!S.plan||planLenient())return;
+  const on=planShowGaps();
+  const red=(sel,bad)=>{const el=document.querySelector(sel);if(el)el.style.borderColor=(on&&bad)?'#dc2626':'';};
+  red('#abd-'+a.id+' [data-f="prec"]',!String(a.prec||'').trim());
+  red('#abd-'+a.id+' [data-f="assetName"]',!String(a.assetName||'').trim());
+  red('#abd-'+a.id+' [data-f="yearBuilt"]',!String(a.yearBuilt||'').trim());
+  red('#abd-'+a.id+' select[data-f="app"]',!!(a.materials[0]&&!a.materials[0].app));
+  (a.materials||[]).forEach(m=>{
+    const mm={tmlRef:!m.tmlRef,name:m.tmlRef==='OTHER'&&!String(m.name||'').trim(),vol:!String(m.vol||'').trim(),vunit:planNeedsUnit()&&!String(m.vunit||'').trim(),stat:!m.stat,statTakeBack:m.stat===FC_TAKEBACK_STAT&&!String(m.statTakeBack||'').trim()};
+    Object.keys(mm).forEach(k=>red('#mte-'+m.id+' [data-f="'+k+'"]',mm[k]));
+  });
 }
 // ── Missing data, highlighted (plans) ──
 // Same required fields as the Next check (goNext). Shown on a plan that was loaded or
 // imported, and on a new plan once Next has found gaps. Each incomplete asset gets a red
-// edge and a "Missing: …" tag; a list at the top of the assets jumps straight to each one.
+// edge and a "Missing: …" tag, and each empty required field has a thin red outline.
 function planAssetGaps(a,plan){
   plan=plan||S.plan;
   const none={asset:[],mats:[],n:0};
@@ -8530,8 +8557,10 @@ function planGapText(g,max){
 }
 function planShowGaps(){return !!(S.plan&&!planLenient()&&(S._planShowErr===S.plan.id||!planIsDraftNew()));}
 function planGapBanner(){
+  // Not shown (Meg, Dec 2026): the "Missing: …" tag on each asset and the red outline on each
+  // empty field do the job. The empty div stays so planGapRefresh() has something to replace.
   const empty='<div id="plan-gap-banner"></div>';
-  if(!planShowGaps())return empty;
+  return empty;
   const all=S.plan.assets||[],list=[];
   all.forEach((a,i)=>{const g=planAssetGaps(a);if(g.n)list.push({a:a,i:i,g:g});});
   if(!list.length)return empty;
