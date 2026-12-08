@@ -2439,7 +2439,7 @@ async function fcSaveAndExit(){
     if(fcImportMode())S._fcImp.items[S._fcImpActive].code=fcCode(fc.id);
     showToast(res.source==='cloud'?'Forecast submitted':cloudSaveNote(res,'forecast'));
   }
-  if(fc&&S._fcCloudSaved===fc.id&&(fc.profile.contactEmail||'').trim()){
+  if(fc&&S._fcCloudSaved===fc.id&&S._fcEmailedFor!==fc.id&&(fc.profile.contactEmail||'').trim()){S._fcEmailedFor=fc.id;
     sendCheckinEmail({
       code   : fcCode(fc.id),
       action : S.fc.isUpdate ? 'updated' : 'created',
@@ -2936,6 +2936,11 @@ async function fcSaveForecast(){
   // Summary page's own "Save & exit" button (fcSaveAndExit) sends that, since that's
   // the point the user is actually done, not just checkpointing progress.
   S._fcDirty=false;
+  // Every cloud save of an existing forecast asks for the "updated" email (server: at most one per
+  // forecast per 24 hours). Save & exit on the Summary then doesn't ask again.
+  if(isUpdate&&res.source==='cloud'&&(fc.profile.contactEmail||'').trim()&&!fcImportMode()){
+    sendCheckinEmail({code:fcCode(fc.id),action:'updated',type:'forecast'});S._fcEmailedFor=fc.id;
+  }
   S.fc={mode:'summary',saved:fc,saveSource:res.source,isUpdate};
   S.screen='home';
   const savedMsg=allOutcomesFilled&&!wasAlreadyLogged?'Actuals saved':isUpdate?'Progress saved':'Forecast saved';
@@ -8364,7 +8369,9 @@ function savePlan(){
   S.plan.audit.push({who:editor,when:now,action:'Saved plan'});
 
   // Detect new vs update BEFORE saving (so we can send the right email)
-  const isNew = S.plans.findIndex(p=>p.id===S.plan.id) < 0;
+  // A plan opened from the cloud (Load plan, admin link, upload into a Plan ID) is never new,
+  // whether or not this browser has a local copy (8 Dec 2026).
+  const isNew = S.formOrigin!=='update' && S.plans.findIndex(p=>p.id===S.plan.id) < 0;
 
   planDB.save(S.plan).then(res=>{
     const i=S.plans.findIndex(p=>p.id===S.plan.id);
@@ -8422,6 +8429,9 @@ function saveProgress(){
       if(badge)badge.remove();
       if(res.source!=='cloud'&&SUPABASE_READY){S._unsaved=true;showToast(cloudSaveNote(res,'plan'));}
       else showToast(res.source==='cloud'?'Progress saved':'Progress saved on this device (cloud storage not configured)');
+      // Every cloud save of an existing plan asks for the "updated" email; the server sends at most
+      // one per plan per 24 hours. A new plan gets "created" when it is submitted (savePlan).
+      if(res.source==='cloud'&&S.formOrigin==='update'&&!S.plan._example)sendPlanEmail(S.plan,false);
     } else {
       showToast('Save failed - please try again');
     }
