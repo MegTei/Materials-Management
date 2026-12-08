@@ -2247,7 +2247,7 @@ function renderForecastTab(){
   const pb=document.getElementById('page-body-wrap');
   if(pb){pb.style.padding='0';}
   try{
-    if(S.fc.mode==='new')return renderFcForm();
+    if(S.fc.mode==='new'){const r=renderFcForm();const bb=S.fc.draft?adminBackBarHtml('fc',S.fc.draft.id):'';const mn=document.getElementById('main');if(bb&&mn&&mn.firstElementChild)mn.firstElementChild.insertAdjacentHTML('afterbegin',bb);return r;}
     if(S.fc.mode==='summary')return renderFcSummary();
     return renderFcLanding();
   }catch(err){
@@ -3237,6 +3237,7 @@ async function _doFcExportXLS(){
 }
 
 function renderAdmin(){
+  S._fromAdmin=null;
   document.getElementById('hd-btns').innerHTML='';
   const pb=document.getElementById('page-body-wrap');
   if(pb)pb.style.padding='1.25rem 1rem 2rem';
@@ -3709,8 +3710,9 @@ function renderAdminDashboard(rawPlans){
   h+='<div class="insight-card">';
   h+=iconBox(svgAward);
   h+='<div class="insight-label" style="color:#003A5D">Top 10 circular businesses</div>';
-  if(planCirc.length){for(let i=0;i<Math.min(planCirc.length,10);i++){const p2=planCirc[i];const col=fillClr(p2.pct);h+='<div class="insight-row"><span style="color:#aaa;font-size:10px;width:14px;flex-shrink:0">'+(i+1)+'</span><span style="flex:1;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p2.name)+'</span><span style="color:'+col+';font-weight:700;font-size:12px;margin-right:8px">'+p2.pct+'%</span><div class="insight-bar-wrap"><div class="insight-bar" style="background:'+col+';width:'+p2.pct+'%"></div></div></div>';}}
-  else h+='<div style="color:#aaa;font-size:12px;padding-top:4px">No circularity data yet.</div>';
+  const planTop=planCirc.filter(x=>x.pct>50).slice(0,10);
+  if(planTop.length){for(let i=0;i<planTop.length;i++){const p2=planTop[i];const col=fillClr(p2.pct);h+='<div class="insight-row"><span style="color:#aaa;font-size:10px;width:14px;flex-shrink:0">'+(i+1)+'</span><span style="flex:1;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p2.name)+'</span><span style="color:'+col+';font-weight:700;font-size:12px;margin-right:8px">'+p2.pct+'%</span><div class="insight-bar-wrap"><div class="insight-bar" style="background:'+col+';width:'+p2.pct+'%"></div></div></div>';}}
+  else h+='<div style="color:#aaa;font-size:12px;padding-top:4px">'+(planCirc.length?'No business is above 50% yet.':'No circularity data yet.')+'</div>';
   h+='</div>';
   h+='</div>'; // end column
 
@@ -3742,11 +3744,9 @@ function renderAdminDashboard(rawPlans){
   h+='<div class="admin-section">';
   h+='<div class="sechd sechd-first">Submitted plans ('+filtered.length+')</div>';
   h+='<div style="overflow-x:auto;margin-bottom:1.5rem"><table class="admin-table">';
-  h+='<thead><tr><th>Business</th><th>Year</th><th>Plan ID</th><th>Assets</th><th>Take-back</th><th>Waste</th><th>Circularity</th><th>Last saved</th></tr></thead>';
+  h+='<thead><tr><th>Business</th><th>Plan ID</th><th>Assets</th><th>Circularity</th><th>Last saved</th></tr></thead>';
   h+='<tbody>';
   for(const p of filtered){
-    const prep=volReport(planLines([p]));
-    const pvol=k=>{const t=fcUnitTotalsText(prep.streams[k].byUnit,prep.units);return t.length?t.map(esc).join('<br>'):'<span style="color:#c5ccd3">&ndash;</span>';};
     const assets=p.assets||[];
     const mats=assets.flatMap(a=>a.materials||[]);
     const sc=calcScore(assets);
@@ -3758,11 +3758,8 @@ function renderAdminDashboard(rawPlans){
     h+='<tr>';
     const _pm=assets.filter(a=>planAssetGaps(a,p).n).length;
     h+='<td><strong>'+esc(p.profile&&p.profile.businessName?p.profile.businessName:'Unnamed')+'</strong><br><span style="color:#aaa;font-size:10px">'+esc(p.profile&&p.profile.role?p.profile.role:'')+'</span>'+(_pm?'<div style="margin-top:3px"><span class="ac-miss" style="margin-top:0">'+_pm+' of '+assets.length+' asset'+(assets.length===1?'':'s')+' missing data</span></div>':'')+'</td>';
-    h+='<td><span style="font-size:12px;font-weight:700;color:#0091D2">'+esc(yr)+'</span></td>';
-    h+='<td><span style="font-family:monospace;font-size:11px;color:#0091D2;font-weight:700">'+code+'</span></td>';
+    h+='<td><a href="#" data-code="'+esc(code)+'" onclick="event.preventDefault();adminOpenPlan(this.dataset.code)" title="Open this plan" style="font-family:monospace;font-size:11px;color:#0091D2;font-weight:700;text-decoration:underline">'+code+'</a></td>';
     h+='<td>'+assets.length+' assets<br><span style="color:#aaa;font-size:10px">'+mats.length+' mats</span></td>';
-    h+='<td style="white-space:nowrap;font-size:11px;font-weight:700;color:#1F8A4C">'+pvol('takeback')+'</td>';
-    h+='<td style="white-space:nowrap;font-size:11px;font-weight:700;color:#A32E2E">'+pvol('waste')+'</td>';
     h+='<td><span class="admin-stat" style="background:'+statBg+';color:'+statCol+'">'+(_noSc?'-':pctText(sc.pctExact))+'</span></td>';
     h+='<td style="white-space:nowrap;font-size:11px">'+fmtDate(p.lastEditedAt||p.savedAt)+'<br><span style="color:#aaa">'+esc(p.lastEditedBy||'')+'</span></td>';
     h+='</tr>';
@@ -3813,12 +3810,26 @@ async function loadAdminForecasts(){
 // relaxed only while admin is reviewing an imported draft — once the agency/
 // builder loads it by TA-ID, the full checks apply again.
 
+// ACP/ ACM wording (agreed 8 Dec 2026): ACP bonded to ANY other material is "bonded, not
+// separated" unless the user wrote that it is separated/ standalone. Bonded = ACP plus another
+// material named, or a bonding word, or "not separated". A frame it's fixed to, or a finish on
+// its face (SAV, print, paint, wood-grain look), is not another material. Separated = ACP plus a
+// positive "separated" or "standalone". Plain ACP stays "standalone or separated" as before.
+const ACP_WORD='(\\b(acp|acm)\\b|alumin\\w*\\s*composite|alucobond|probond|alpolic|vitrabond)';
+const ACP_NEG='(not|non|un|never|cannot\\s+be|can\'?t\\s+be|won\'?t\\s+be|will\\s+not\\s+be)';
+const ACP_POS_SEP='((?<!'+ACP_NEG+'[\\s-]*)separat|stand[\\s-]?alone)';
+const ACP_OTHER='(ply|plywood|form\\s?ply|mdf|particle\\s?board|chip\\s?board|osb|lvl|timber|wood|foam\\w*|pvc|polystyrene|eps|xps|honeycomb|plaster\\s?board|gyprock|fibre\\s?cement|cement\\s?sheet\\w*|villaboard|compressed\\s+sheet|polycarb\\w*|acrylic|perspex|core?flute|steel|glass|stone|hpl|melamine|weathertex|hardboard|masonite)';
+const ACP_NOT_BOND='(?![\\s-]*(frame|framing|stud|batten|sub[\\s-]?frame|post|structure|support|grain|look|effect|finish|print))';
+const ACP_SUB='(bonded|laminat\\w*|glued|adhered|adhesive|backed|backing|sandwich\\w*|substrate|'+ACP_NEG+'[\\s-]*separat|\\b'+ACP_OTHER+'\\b'+ACP_NOT_BOND+')';
+const ACP_BONDED_RX=new RegExp('^(?=.*'+ACP_WORD+')(?=.*'+ACP_SUB+')(?!.*'+ACP_POS_SEP+')','i');
+const ACP_SEPARATED_RX=new RegExp('^(?=.*'+ACP_WORD+')(?=.*'+ACP_POS_SEP+')','i');
 const FC_IMP_RULES=[
   // [test on material text, field 3 label]. Order matters: first match wins.
   [/\b2\s?pac\b|oil[\s-]?based|solvent|enamel/i,'Oil/ solvent based paint'],
   [/\bpaint\b/i,'Water based paint'],
   [/render|stucco/i,'Facades (timber sheets) with finishes (stucco/ renders)'],
   [/acrylic|perspex|plexiglas|solid surface|meganite|corian/i,'Acrylic/ Perspex'],
+  [ACP_BONDED_RX,'ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated'],
   [/\bacp\b|\bacm\b|alumin\w* composite|alucobond|probond|\bncp\b|non-combustible panel/i,'ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting'],
   [/polycarb|danpal|solasafe|tuffak|zenolex/i,'Various plastics - Polycarbonate'],
   [/self[\s-]?adhesive|\bsav\b|decal|controltac|graphic film|vinyl graphic|wrap film|vinyl wrap|di-?noc|overlaminate|frosting/i,'Graphics - Self-adhesive vinyl (SAV)'],
@@ -4251,10 +4262,13 @@ const MAT_LINE_RULES=[
   [/desso[^,;]*desert/i,'41'],[/desso[^,;]*stratos/i,'42'],[/^(?=.*(tarkett|\blvt\b|vinyl|floor))(?=.*\bid\s?square)/i,'43'],[/^(?=.*(tarkett|\blvt\b|vinyl|floor))(?=.*\bid\s?tilt)/i,'44'],[/granit\s?safe/i,'45'],
   [/^(?=.*(godfrey|hirst|\bgh\b|carpet|floor|tile|broadloom))(?=.*corsica)/i,'26'],[/^(?=.*(godfrey|hirst|\bgh\b|carpet|floor|tile|broadloom))(?=.*curious path)/i,'27'],[/^(?=.*(godfrey|hirst|\bgh\b|carpet|floor|tile|broadloom))(?=.*thematic thread)/i,'28'],[/netcorp/i,'29'],[/^(?=.*(godfrey|hirst|\bgh\b|carpet|floor|tile|broadloom))(?=.*long grain)/i,'30'],
   [/evolution forest/i,'C24'],[/tetrik/i,'C13'],[/foamex/i,'C21'],[/visionary[^,;]*(digital|sav|vinyl)/i,'C28'],[/paintback|\brwbp\b/i,'60'],[/dulux[^,;]*enviro/i,'C27'],[/wattyl[^,;]*\bid\b/i,'C14'],[/fx australia/i,'C26'],[/bluescope/i,'C10'],
+  // ACP bonded to ply/ timber sheeting has its own line and never reports as plywood (8 Dec 2026)
+  [ACP_BONDED_RX,['Composite panels (ACM/ ACP)','ACM/ ACP – bonded, not separated','ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated']],
   // ACM grade only where ACM/ ACP is named: AS 1530 fire ratings appear on all sorts of products
   [/^(?=.*\b(acm|acp)\b)(?=.*(not|non)[\s-]*(aus|australian)[\s-]*standard)/i,'C29'],[/^(?=.*\b(acm|acp)\b)(?=.*1530)/i,'C12'],
+  [ACP_SEPARATED_RX,['Composite panels (ACM/ ACP)','ACM/ ACP – standalone or separated','ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting',true]],
   [/(\bh2\b|\bh3\b|\bh4\b|losp|\bcca\b|(?<!un)treated)[^,;]*pine|pine[^,;]*(\bh2\b|\bh3\b|\bh4\b|losp|\bcca\b|(?<!un)treated)/i,'C22'],[/\bmgp\s?10\b|untreated pine/i,'C8'],
-  [/marine\s*ply/i,'C3'],[/non[\s-]*structural\s*ply/i,'C18'],[/structural\s*ply/i,'C2'],[/form\s?ply/i,'C5'],
+  [/marine[^,;]{0,15}\bply|\bply\w*[^;]{0,25}\bmarine/i,'C3'],[/non[\s-]*structural[^,;]{0,15}\bply|\bply\w*[^;]{0,25}\bnon[\s-]*structural/i,'C18'],[/structural[^,;]{0,15}\bply|\bply\w*[^;]{0,25}\bstructural(?![\s-]*(steel|frame|framing|timber|member|beam|post))/i,'C2'],[/form\s?ply/i,'C5'],
   [/melamine[^,;]*(particle|chip|\bpb\b)|(particle|chip)\s?board[^,;]*melamine|\bpb\b[^,;]*melamine|\blpm\b|\bmfc\b/i,'C6'],[/particle\s?board|chip\s?board/i,'C1'],
   [/\bmdf\b/i,'C19'],[/\blvl\b/i,'C7'],[/\bosb\b/i,['Engineered wood','OSB','Engineered wood (MDF/ OSB/ LVL)']],
   [/\bply\b|plywood/i,['Engineered wood','Plywood – grade not given','Engineered wood (plywood/ chipboard/ formply/ melamine)']],
@@ -4297,7 +4311,7 @@ function matRuleLine(text){
   const t=String(text||'');if(!t.trim())return null;
   for(const [re,v] of MAT_LINE_RULES){
     if(!re.test(t))continue;
-    if(Array.isArray(v))return{cat:v[0],line:v[1],ftype:v[2]};
+    if(Array.isArray(v))return{cat:v[0],line:v[1],ftype:v[2],generic:!!v[3]};
     const x=TML_MAP[v];if(x)return{cat:x[0],line:x[1],ftype:x[2]};
   }
   return null;
@@ -4323,17 +4337,25 @@ function matClassifyText(){
   // planter boxes, arches, columns and anything naming a structure report under their
   // group even where a material is named too (agreed 2 Dec 2026)
   for(const t of ts){const e=matPriority(t);if(e)return Object.assign({spec:true},e);}
-  for(const t of ts){const r=matRuleLine(t);if(r)return Object.assign({spec:true},r);}
+  for(const t of ts){const r=matRuleLine(t);if(r){const g=r.generic;delete r.generic;return Object.assign({spec:!g},r);}}
   for(const t of ts){const ft=fcImpMatch(t,'');if(ft)return matTypeLine(ft,ts.join(' '));}
   for(const t of ts){const ref=matchTMLRef(t);if(ref&&TML_MAP[ref]){const x=TML_MAP[ref];return{cat:x[0],line:x[1],ftype:x[2]};}}
   for(const t of ts){const e=matElement(t);if(e)return Object.assign({spec:true},e);}
   return null;
 }
 // Precinct application on one shared list (plans' list; the TML uses the same names).
+// V1.2 template options (numbers stripped) that use different wording from the shared list.
+const APP_ALIAS={'facades & cladding':'Precinct facades & cladding','facades - food & beverage containers':'F&B container facades - standardised structures',
+  'modular structures & marquees (spacecube, highline)':'Modular structures (spacecube/ highline) & marquee projections','precinct hoardings':'Internal precinct hoardings',
+  'shade legs (covers)':'Shade legs','stairs, ramps & rails':'Stairs & ramps','stairs & ramps':'Stairs & ramps'};
+function appKey(s){return String(s||'').toLowerCase().replace(/\s*\/\s*/g,'/ ').replace(/\s+/g,' ').trim();}
 function matAppName(a){
-  const s=String(a||'').trim();if(!s)return'';
-  const hit=PREC_APPS.find(x=>x.toLowerCase()===s.toLowerCase());
-  return hit||s;
+  let s=String(a||'').trim();if(!s)return'';
+  s=s.replace(/^\d+\s*[.)]\s*/,'').replace(/\s*\/\s*/g,'/ ').replace(/\s+/g,' ').trim(); // "5. Facades & cladding", "Graphics / surfaces"
+  if(!s)return'';
+  const k=appKey(s);
+  const hit=PREC_APPS.find(x=>appKey(x)===k);
+  return hit||APP_ALIAS[k]||s;
 }
 const FC_APP_MAP={'Internal fitout':'Joinery/ cabinetry/ wall flats','External walling':'Precinct facades & cladding','Cladding':'Precinct facades & cladding','Framework':'Framing & structures','Signage':'Signage & wayfinding','Other':'Other'};
 function fcAppName(a,cat){
@@ -4392,7 +4414,7 @@ function fcLines(forecasts){
     for(const m of ((f&&f.materials)||[])){
       const mt=fcMatType(m),name=mt.name;
       if(!name)continue;
-      out.push({org:org,role:role,bp:bp,cat:mt.cat,name:name,ftype:mt.ftype,app:(a=>a&&a!=='Other'?a:(matElementApp([mt.raw,m.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||a))(fcAppName(m.precinctApp,mt.cat)),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Forecasts',oth:mt.how==='other'});
+      out.push({org:org,role:role,bp:bp,cat:mt.cat,name:name,ftype:mt.ftype,app:(a=>a&&a!=='Other'?a:(matElementApp([mt.raw,m.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||a))(fcAppName(m.precinctApp,mt.cat)),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Forecasts',oth:mt.how==='other',code:fcCode(f.id),mid:m.id,asset:m.assetName||m.precinctLocation||''});
     }
   }
   return out;
@@ -4407,7 +4429,7 @@ function planLines(plans){
       for(const m of ((a&&a.materials)||[])){
         const mt=planMatType(m),name=mt.name;
         if(!name)continue;
-        out.push({org:org,role:role,bp:'',ref:mt.ref||'',cat:mt.cat,name:name,ftype:mt.ftype,app:(x=>x&&x!=='Other'?x:(matElementApp([mt.raw,a.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||x))(matAppName(m.app)),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Plans',oth:mt.how==='other'});
+        out.push({org:org,role:role,bp:'',ref:mt.ref||'',cat:mt.cat,name:name,ftype:mt.ftype,app:(x=>x&&x!=='Other'?x:(matElementApp([mt.raw,a.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||x))(matAppName(m.app)),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Plans',oth:mt.how==='other',code:planCode(p.id),aid:a.id,mid:m.id,asset:a.assetName||a.prec||''});
       }
     }
   }
@@ -4496,7 +4518,7 @@ function adminFcYearFilter(all){
   const out=all.filter(f=>(f.profile&&f.profile.eventYear?f.profile.eventYear:'Unknown')===sel);
   return out.length?out:all;
 }
-function fcVolFilter(){const f=sessionStorage.getItem('adminFcFilter');return['offsite','takeback','waste','unsure'].includes(f)?f:'all';}
+function fcVolFilter(){const f=sessionStorage.getItem(S.adminView==='merged'?'adminMergedStat':'adminFcFilter');return['offsite','takeback','waste','unsure'].includes(f)?f:'all';}
 function adminPlanYearFilter(all){
   const sel=sessionStorage.getItem('adminYear')||'all';
   if(sel==='all')return all;
@@ -4850,7 +4872,8 @@ function exportAdminVolumesXLSX(){
   loadJSZipThen(function(){_doAdminVolumesXLSX().catch(function(err){showToast('Export failed — '+err.message);});});
 }
 async function _doAdminVolumesXLSX(){
-  const lines=rollupLines(appFilterLines(adminVolLines()));
+  const vq=S.adminView==='merged'?adminVrQuery():'';
+  const lines=rollupLines(appFilterLines(adminVolLines())).filter(l=>!vq||adminVrMatch(l,vq));
   if(!lines.length){showToast('No materials to export yet');return;}
   const appSel=adminAppFilter();
   const view=S.adminView==='forecasts'?'forecast':S.adminView==='merged'?'combined':'plans';
@@ -4883,7 +4906,7 @@ function adminVolumesHtml(linesAll,top){
   if(appSel!=='all'&&appCts[appSel==='none'?'':appSel]==null){appSel='all';sessionStorage.setItem('adminAppFilter','all');}
   const lines0=appFilterLines(linesAll);
   const lines=rollupLines(lines0);
-  const rep=volReport(lines);
+  let rep=volReport(lines);
   const merged=S.adminView==='merged';
   const nOth=(lines0||[]).filter(l=>l.oth).length;
   if(top&&top.auto){const cts={};for(const l of lines)cts[l.cat||'Other']=(cts[l.cat||'Other']||0)+1;top={title:'Top material categories',rows:Object.entries(cts).sort((a,b)=>b[1]-a[1]).slice(0,5),total:lines.length};}
@@ -4938,6 +4961,10 @@ function adminVolumesHtml(linesAll,top){
   h+='</div>';
   h+='</div>';
   const cardsHtml=h;h='';
+  // Combined report search: narrows the report below (not the cards above) to matching entries.
+  const vrQ=merged?adminVrQuery():'';
+  const vrHits=vrQ?lines.filter(l=>adminVrMatch(l,vrQ)):null;
+  if(vrQ)rep=volReport(vrHits);
 
   // ── Section 2: material volumes report (filter by pathway) ──
   const flt=fcVolFilter(),mode=adminVolMode(),roll=adminOtherRollup();
@@ -4945,12 +4972,39 @@ function adminVolumesHtml(linesAll,top){
   h+='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">';
   h+='<div class="sechd sechd-first" style="margin:0;flex:1;min-width:180px">Material volumes report</div>';
   const seg=(m,l)=>'<button onclick="adminSetVolMode(&#39;'+m+'&#39;)" style="font-size:12px;font-weight:700;padding:5px 12px;border:none;cursor:pointer;background:'+(mode===m?'#0C1B47':'#fff')+';color:'+(mode===m?'#fff':'#555')+'">'+l+'</button>';
+  if(merged)h+='<div style="position:relative;width:280px;max-width:100%"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#aaa;pointer-events:none">&#128269;</span><input type="text" id="adm-vr-q" value="'+esc(sessionStorage.getItem('adminVrQ')||'')+'" autocomplete="off" spellcheck="false" placeholder="Search materials, e.g. ACP" oninput="adminVrInput(this)" style="margin:0;height:34px;padding:6px 28px 6px 30px;font-size:12px"><button type="button" onclick="adminVrClear()" title="Clear search" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;background:none;border:none;cursor:pointer;color:#bbb;font-size:15px;padding:2px 6px;line-height:1">&times;</button></div>';
+  if(merged)h+='<label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em">Expected status '+adminStatSelectHtml('adminMergedStat',['all','offsite','waste','takeback','unsure'])+'</label>';
   h+='<span style="display:inline-flex;border:1.5px solid #0C1B47;border-radius:20px;overflow:hidden;margin-right:6px">'+seg('volume','Known volume')+seg('common','Most common')+'</span>';
   const chip=(k,l)=>'<button onclick="adminFcSetFilter(&#39;'+k+'&#39;)" style="font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;cursor:pointer;border:1.5px solid '+(flt===k?'#0091D2':'#d0cdc7')+';background:'+(flt===k?'#0091D2':'#fff')+';color:'+(flt===k?'#fff':'#555')+'">'+l+'</button>';
-  h+='<span style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em">Filter</span>'+chip('all','All')+chip('offsite','Reuse')+chip('takeback','Take-back')+chip('waste','Waste')+chip('unsure','Unsure');
-  h+='<button onclick="exportAdminVolumesXLSX()" style="font-size:12px;font-weight:700;padding:6px 14px;border:1px solid #0091D2;color:#0091D2;background:#EEF5FF;border-radius:7px;cursor:pointer">Export report (Excel)</button>';
+  if(!merged)h+='<span style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em">Filter</span>'+chip('all','All')+chip('offsite','Reuse')+chip('takeback','Take-back')+chip('waste','Waste')+chip('unsure','Unsure');
+  if(!merged)h+='<button onclick="exportAdminVolumesXLSX()" style="font-size:12px;font-weight:700;padding:6px 14px;border:1px solid #0091D2;color:#0091D2;background:#EEF5FF;border-radius:7px;cursor:pointer">Export report (Excel)</button>';
   h+='</div>';
   if(!S._fcVolOpen)S._fcVolOpen={};
+  // Search results: matching entries by line (pathway filter applies), listed under each line.
+  const vrByKey={};
+  if(vrQ){
+    const hitsF=vrHits.filter(l=>flt==='all'||fcStream(l.stat)===flt);
+    hitsF.forEach(l=>{(vrByKey[volLineKey(l)]||(vrByKey[volLineKey(l)]=[])).push(l);});
+    const nOrg=new Set(hitsF.map(l=>l.org)).size;
+    const noVol=mode==='common'?0:hitsF.filter(l=>!(fcStream(l.stat)&&fcVolNum(l.vol)!=null&&fcUnitNorm(l.vunit).unit)).length;
+    h+='<div style="font-size:12px;color:#0C1B47;margin:-4px 0 10px">'+(hitsF.length?'<b>'+fcEntries(hitsF.length)+'</b> from <b>'+nOrg+'</b> business'+(nOrg===1?'':'es')+' match &ldquo;'+esc(vrQ)+'&rdquo;'+(flt==='all'?'':' with expected status '+ADMIN_STAT_LBL[flt])+'. Click an entry to open its plan or forecast.'+(noVol?' <span style="color:#854F0B">'+noVol+' without a volume show under &ldquo;Most common&rdquo;.</span>':''):'No materials match &ldquo;'+esc(vrQ)+'&rdquo;'+(flt==='all'?'':' with expected status '+ADMIN_STAT_LBL[flt])+'.')+' <a href="#" onclick="event.preventDefault();adminVrClear()" style="color:#0091D2;font-weight:600">Clear search</a></div>';
+    if(!hitsF.length){h+='</div>';return{cards:cardsHtml,report:h};}
+  }
+  const vrRows=(g,ck)=>{
+    if(!vrQ)return'';
+    return(vrByKey[volLineKey(g)]||[]).map(l=>{
+      const sk=fcStream(l.stat),n=fcVolNum(l.vol),un=fcUnitNorm(l.vunit);
+      const vt=(n!=null&&un.unit)?fcFmtVol(n*un.f)+' <span style="color:#5B6B7B;font-weight:500">'+esc(un.unit)+'</span>':'';
+      const num=(on,t)=>'<td style="text-align:left;white-space:nowrap;font-size:11px;'+(on?'color:#333;font-weight:700':'color:#c5ccd3')+'">'+(on?t:'&ndash;')+'</td>';
+      const fc=l.src==='Forecasts';
+      let x='<tr data-vcp="'+esc(ck)+'" data-src="'+(fc?'Forecast':'Plan')+'" data-code="'+esc(l.code||'')+'" data-aid="'+esc(l.aid||'')+'" data-mid="'+esc(l.mid||'')+'" onclick="adminMsOpen(this)" title="Open this '+(fc?'forecast at this material':'plan at this asset')+'" style="cursor:pointer;background:#FAFBFC'+(S._fcCatClosed&&S._fcCatClosed[ck]?';display:none':'')+'">';
+      x+='<td></td><td style="padding-left:40px;font-size:12px"><span style="color:#0C1B47">'+esc(l.raw||l.sub||l.name)+'</span><br>'+muted(esc([l.asset,l.code,fc?'Forecast':'Plan'].filter(Boolean).join(' · ')))+' <span style="font-size:11px;font-weight:700;color:#0091D2;white-space:nowrap">Open &rarr;</span></td>';
+      if(merged)x+='<td style="font-size:11px;color:#333">'+esc(l.org)+(l.role?'<br>'+muted(esc(l.role)):'')+'</td>';
+      if(mode==='common')x+='<td style="font-size:11px;font-weight:700;color:#0C1B47">1</td>'+['offsite','takeback','waste','unsure'].map(k=>num(sk===k,'1')).join('')+'<td style="white-space:nowrap;font-size:11px">'+(vt||'<span style="color:#c5ccd3">&ndash;</span>')+'</td>';
+      else x+=num(!!vt,vt)+['offsite','takeback','waste','unsure'].map(k=>num(sk===k&&!!vt,vt)).join('');
+      return x+'</tr>';
+    }).join('');
+  };
   const srcBadge=srcs=>merged?' <span style="display:inline-block;font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;vertical-align:middle;'+(srcs.size>1?'background:#EDE9FB;color:#5B3FB8':srcs.has('Forecasts')?'background:#D9F2F2;color:#007A7A':'background:#E8F4FC;color:#005F8C')+'">'+esc([...srcs].filter(Boolean).sort().join(' + '))+'</span>':'';
   const chev=open=>'<span class="fcvol-chev" style="display:inline-block;width:16px;color:#0091D2;font-size:12px;line-height:1">'+(open?'&#9650;':'&#9660;')+'</span>';
   const muted=t=>'<span style="color:#8A97A2;font-size:10px">'+t+'</span>';
@@ -4998,16 +5052,18 @@ function adminVolumesHtml(linesAll,top){
     const kc=(c,k)=>'<td style="font-size:11px;'+(c[k]>0?'color:#333':'color:#c5ccd3')+'">'+(c[k]>0?c[k]:'&ndash;')+'</td>';
     h+='<p style="font-size:11.5px;color:#5B6B7B;margin:-4px 0 10px">Ranked by number of entries, including materials with no volume yet. Pathway columns are entry counts.</p>';
     h+='<div style="overflow-x:auto"><table class="admin-table" style="min-width:'+(merged?760:620)+'px">';
-    h+='<thead><tr><th style="width:28px">#</th><th>Material category &rsaquo; material</th>'+(merged?'<th>Business</th>':'')+'<th>Entries</th><th>Reuse</th><th style="white-space:nowrap">Take-back</th><th>Waste</th><th>Unsure</th><th style="white-space:nowrap">Known volume</th></tr></thead><tbody>';
+    h+='<thead><tr>'+adminCatAllTh(volCatGroups(model,'common',flt))+'<th>Material category &rsaquo; material</th>'+(merged?'<th>Business</th>':'')+'<th>Entries</th><th>Reuse</th><th style="white-space:nowrap">Take-back</th><th>Waste</th><th>Unsure</th><th style="white-space:nowrap">Known volume</th></tr></thead><tbody>';
     volCatGroups(model,'common',flt).forEach((cg,ci)=>{
       const ck='k|'+cg.cat.toLowerCase();
       h+=catRow(cg,ci,ck,'<td><strong style="font-size:13px;color:#0C1B47">'+cg.n+'</strong></td>'+cc(cg,'offsite')+cc(cg,'takeback')+cc(cg,'waste')+cc(cg,'unsure')+'<td style="white-space:nowrap">'+(cg.main?'<strong style="color:#0C1B47">'+fcFmtVol(cg.main.total)+'</strong> <span style="color:#5B6B7B;font-size:11px">'+esc(cg.main.unit)+'</span>':'<span style="color:#c5ccd3">&ndash;</span>')+'</td>');
       cg.items.forEach(g=>{
+        if(vrQ)g.kids=[];
         const c=g.c,v=g.v,multi=g.kids.length>0,key='c|'+volLineKey(g),open=multi&&!!S._fcVolOpen[key];
         h+=rowOpen(key,multi,g,ck)+'<td></td>'+lineName(g)+subLine(g,c.n,multi,open)+'</td>';
         if(merged)h+=bizMain(g);
         h+='<td><strong style="font-size:13px;color:#0C1B47">'+c.n+'</strong></td>'+cc(c,'offsite')+cc(c,'takeback')+cc(c,'waste')+cc(c,'unsure');
         h+='<td style="white-space:nowrap">'+(v?'<strong style="color:#0C1B47">'+fcFmtVol(v.total)+'</strong> <span style="color:#5B6B7B;font-size:11px">'+esc(v.unit)+'</span><br>'+muted(c.withVol+' of '+c.n+' with a volume'):'<span style="color:#c5ccd3">&ndash;</span>')+'</td></tr>';
+        h+=vrRows(g,ck);
         g.kids.forEach(q=>{
           h+=kidOpen(key,ck,open)+'<td></td>'+kidLabel(g,q,false);
           if(merged)h+=bizKid(q);
@@ -5027,7 +5083,7 @@ function adminVolumesHtml(linesAll,top){
     return{cards:cardsHtml,report:h};
   }
   h+='<div style="overflow-x:auto"><table class="admin-table" style="min-width:'+(merged?760:620)+'px">';
-  h+='<thead><tr><th style="width:28px">#</th><th>Material category &rsaquo; material</th>'+(merged?'<th>Business</th>':'')+'<th>Volume</th><th>Reuse</th><th style="white-space:nowrap">Take-back</th><th>Waste</th><th>Unsure</th></tr></thead><tbody>';
+  h+='<thead><tr>'+adminCatAllTh(volCatGroups(model,'volume',flt))+'<th>Material category &rsaquo; material</th>'+(merged?'<th>Business</th>':'')+'<th>Volume</th><th>Reuse</th><th style="white-space:nowrap">Take-back</th><th>Waste</th><th>Unsure</th></tr></thead><tbody>';
   const cell=(r,k)=>{const c=S_(k);return'<td style="text-align:left;white-space:nowrap;'+(r[k]>0?'font-weight:700;color:'+(k==='offsite'?'#1F8A4C':c.col):'color:#c5ccd3')+'">'+(r[k]>0?fcFmtVol(r[k])+' <span style="font-weight:500;font-size:11px">'+esc(r.unit)+'</span>':'&ndash;')+'</td>';};
   const kcell=(r,k)=>'<td style="text-align:left;white-space:nowrap;font-size:11px;'+(r[k]>0?'color:#333':'color:#c5ccd3')+'">'+(r[k]>0?fcFmtVol(r[k])+' <span style="color:#5B6B7B">'+esc(r.unit)+'</span>':'&ndash;')+'</td>';
   const volTd=r=>'<td style="text-align:left;white-space:nowrap"><strong style="font-size:13px;color:#0C1B47">'+fcFmtVol(r.total)+'</strong> <span style="color:#5B6B7B;font-size:11px">'+esc(r.unit)+'</span></td>';
@@ -5036,10 +5092,12 @@ function adminVolumesHtml(linesAll,top){
     const ck='k|'+cg.cat.toLowerCase(),m0=cg.main;
     h+=catRow(cg,ci,ck,m0?volTd(m0)+cell(m0,'offsite')+cell(m0,'takeback')+cell(m0,'waste')+cell(m0,'unsure'):'<td colspan="5"></td>');
     cg.items.forEach(g=>{
+      if(vrQ)g.kids=[];
       const r=g.main,multi=g.kids.length>0,key='v|'+volLineKey(g),open=multi&&!!S._fcVolOpen[key];
       h+=rowOpen(key,multi,g,ck)+'<td></td>'+lineName(g)+subLine(g,g.lines,multi,open)+'</td>';
       if(merged)h+=bizMain(g);
       h+=volTd(r)+cell(r,'offsite')+cell(r,'takeback')+cell(r,'waste')+cell(r,'unsure')+'</tr>';
+      h+=vrRows(g,ck);
       g.kids.forEach(q=>{
         h+=kidOpen(key,ck,open)+'<td></td>'+kidLabel(g,q,q.unit!==r.unit);
         if(merged)h+=bizKid(q);
@@ -5053,6 +5111,23 @@ function adminVolumesHtml(linesAll,top){
   return{cards:cardsHtml,report:h};
 }
 // Fold/ unfold a material category (state kept across re-renders).
+// "#" header triangle: expand or collapse every category in the report.
+function adminCatAllTh(cgs){
+  const shut=!!(cgs&&cgs.length)&&cgs.every(cg=>S._fcCatClosed&&S._fcCatClosed['k|'+String(cg.cat).toLowerCase()]);
+  return'<th style="width:44px;white-space:nowrap">#<button type="button" class="fccat-all" onclick="adminToggleAllCats(this)" title="Expand or collapse all" aria-label="Expand or collapse all categories" style="width:auto;background:none;border:none;padding:0 0 0 6px;margin:0;cursor:pointer;color:#0091D2;font-size:11px;line-height:1;font-family:inherit;vertical-align:baseline">'+(shut?'&#9654;':'&#9660;')+'</button></th>';
+}
+function adminCatAllSync(table){
+  const b=table&&table.querySelector('.fccat-all');if(!b)return;
+  const open=[...table.querySelectorAll('tr[data-vc]')].some(r=>!(S._fcCatClosed&&S._fcCatClosed[r.dataset.vc]));
+  b.innerHTML=open?'&#9660;':'&#9654;';
+}
+function adminToggleAllCats(btn){
+  const table=btn.closest('table');if(!table)return;
+  const rows=[...table.querySelectorAll('tr[data-vc]')];
+  const anyOpen=rows.some(r=>!(S._fcCatClosed&&S._fcCatClosed[r.dataset.vc]));
+  rows.forEach(r=>{const shut=!!(S._fcCatClosed&&S._fcCatClosed[r.dataset.vc]);if(shut!==anyOpen)adminToggleCat(r);});
+  adminCatAllSync(table);
+}
 function adminToggleCat(tr){
   const key=tr.dataset.vc;if(!S._fcCatClosed)S._fcCatClosed={};
   const shut=S._fcCatClosed[key]=!S._fcCatClosed[key];
@@ -5062,8 +5137,115 @@ function adminToggleCat(tr){
     n=n.nextElementSibling;
   }
   const c=tr.querySelector('.fccat-chev');if(c)c.innerHTML=shut?'&#9654;':'&#9660;';
+  adminCatAllSync(tr.closest('table'));
 }
 
+// ── Expected status setting (8 Dec 2026) ─────────────────────────────────────
+// all = Total. offsite = Reuse. Stored in sessionStorage.
+const ADMIN_STAT_LBL={all:'Total',offsite:'Reuse',waste:'Waste',takeback:'Take-back',unsure:'Unsure'};
+function adminStat(key){const v=sessionStorage.getItem(key);return ADMIN_STAT_LBL[v]?v:'all';}
+function adminSetStat(key,v){sessionStorage.setItem(key,ADMIN_STAT_LBL[v]?v:'all');adminVolRerender();}
+
+// ── Search in the Combined report's Material volumes report ─────────────────
+// Matches what the partner entered and the reporting category/ line (ACP wording also by
+// "ACP"/ "ACM"/ "composite", whatever line it lands on). Entries open their plan/ forecast.
+function adminVrQuery(){const q=(sessionStorage.getItem('adminVrQ')||'').trim().toLowerCase();return q.length>=2?q:'';}
+function adminVrMatch(l,q){
+  const hay=([l.raw,l.name,l.cat,l.sub].join(' │ ')+adminMsAlias(l.raw)).toLowerCase();
+  return q.split(/\s+/).filter(Boolean).every(w=>hay.indexOf(w)>=0);
+}
+function adminVrRerender(){
+  const y=window.scrollY;renderAdminMerged();window.scrollTo(0,y);
+  const el=document.getElementById('adm-vr-q');
+  if(el){try{el.focus({preventScroll:true});const n=el.value.length;el.setSelectionRange(n,n);}catch(e){}}
+}
+function adminVrInput(el){
+  sessionStorage.setItem('adminVrQ',String(el.value||''));
+  clearTimeout(S._vrT);S._vrT=setTimeout(adminVrRerender,250);
+}
+function adminVrClear(){sessionStorage.removeItem('adminVrQ');adminVrRerender();}
+// Expected status dropdown (Combined report, beside the search: Total/ Reuse/ Waste/ Take-back/ Unsure).
+function adminStatSelectHtml(key,ks){
+  const sel=adminStat(key);
+  return'<select aria-label="Expected status filter" onchange="adminSetStat(&#39;'+key+'&#39;,this.value)" style="margin:0;height:34px;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:#0C1B47;padding:3px 8px;border:1.5px solid '+(sel==='all'?'#d0cdc7':'#0091D2')+';border-radius:7px;background:#fff;width:auto;font-family:inherit">'
+    +ks.map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+ADMIN_STAT_LBL[k]+'</option>').join('')+'</select>';
+}
+// Search-only aliases (reporting is not changed): ACP/ ACM wording, brand names included,
+// is found by "ACP", "ACM" or "composite" whatever line the reporting rules give it.
+function adminMsAlias(t){
+  t=String(t||'').toLowerCase();
+  return /\b(acp|acm)\b|alumin\w*\s*composite|alucobond|probond|alpolic|vitrabond|larson/.test(t)?' │ acp acm aluminium composite panel':'';
+}
+function adminMsOpen(tr){
+  const d=tr.dataset;
+  if(d.src==='Forecast')adminOpenForecast(d.code,d.mid);else adminOpenPlan(d.code,d.aid,d.mid);
+}
+// Open a plan from the admin dashboard the way "Update/ maintain → Load plan" does, but on
+// the Assets page with the chosen asset open and the material highlighted. Leaving the plan
+// (Close/ Cancel/ the back bar) returns to the dashboard the admin came from.
+async function adminOpenPlan(code,aid,mid){
+  const view=S.adminView||'dashboard';
+  showToast('Opening '+code+'…');
+  let plan=null;
+  try{plan=await planDB.loadById(code);}catch(e){plan=null;}
+  if(!plan){showToast('Could not open '+code+' — try Refresh');return;}
+  S.plan=JSON.parse(JSON.stringify(plan));
+  S.formOrigin='update';S.screen='form';S.plan.step=1;S._unsaved=false;S._reportMode=false;S._assetQ='';
+  S._fromAdmin={kind:'plan',id:S.plan.id,view:view};
+  const hit=aid?(S.plan.assets||[]).find(a=>a.id===aid):null;
+  (S.plan.assets||[]).forEach(a=>{a.expanded=a===hit;});
+  if(hit)S._grpOpen={};
+  render();
+  if(!hit){window.scrollTo({top:0});return;}
+  setTimeout(function(){
+    const card=document.getElementById('ac-'+aid);if(card&&card.scrollIntoView){card.scrollIntoView({block:'start'});window.scrollBy(0,-90);} // clear the fixed header
+    adminFlash(document.getElementById('mr-'+mid)||card);
+  },350);
+}
+async function adminOpenForecast(code,mid){
+  const view=S.adminView||'dashboard';
+  showToast('Opening '+code+'…');
+  let fc=null;
+  try{fc=await forecastDB.loadById(code);}catch(e){fc=null;}
+  if(!fc){showToast('Could not open '+code+' — try Refresh');return;}
+  navReset();
+  S._fcExpanded={};S._fcReportFor=null;S._fcDirty=false;
+  if(mid)S._fcExpanded[mid]=true;
+  S.fc={mode:'new',draft:fc,isUpdate:true};
+  if(mid)S.fc.stage='forecast'; // straight to the materials
+  S._fromAdmin={kind:'fc',id:fc.id,view:view};
+  S.tab='forecast';S.screen='home';
+  render();
+  window.scrollTo({top:0});
+  if(!mid)return;
+  setTimeout(function(){
+    const row=document.getElementById('fcmr-'+mid);if(row&&row.scrollIntoView){row.scrollIntoView({block:'start'});window.scrollBy(0,-90);}
+    adminFlash(row);
+  },350);
+}
+function adminFlash(el){
+  if(!el)return;
+  el.style.transition='outline-color .6s, background-color .6s';
+  el.style.outline='2px solid #0091D2';el.style.outlineOffset='-2px';el.style.backgroundColor='#EEF5FF';
+  setTimeout(function(){el.style.outlineColor='transparent';el.style.backgroundColor='';},5000);
+  setTimeout(function(){el.style.outline='';el.style.outlineOffset='';el.style.outlineColor='';},5700);
+}
+// Slim bar on a plan/ forecast opened from the admin dashboard.
+function adminBackBarHtml(kind,id){
+  const f=S._fromAdmin;
+  if(!f||f.kind!==kind||f.id!==id)return'';
+  return'<div style="display:flex;align-items:center;gap:10px;background:#0C1B47;color:#fff;border-radius:8px;padding:8px 12px;margin-bottom:1rem;font-size:12px"><span style="flex:1;color:rgba(255,255,255,.75)">Opened from the admin dashboard</span><button type="button" onclick="adminBackToDashboard()" style="width:auto;font-size:12px;font-weight:700;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:7px;padding:5px 12px;cursor:pointer;font-family:inherit">&larr; Back to admin dashboard</button></div>';
+}
+function adminBackToDashboard(){
+  const v=(S._fromAdmin&&S._fromAdmin.view)||'dashboard';
+  const go=function(){navReset();S._fromAdmin=null;S.plan=null;S._reportMode=false;S.tab='admin';S.screen='home';S.adminView=v;render();window.scrollTo({top:0});};
+  if(navGuard(go))return;
+  go();
+}
+
+// Forecast teal for the Forecasts dashboard: the blue highlight (icons, buttons, links, chevrons,
+// category rows) becomes teal so the two datasets read apart. Status colours are untouched.
+function adminFcTint(html){return String(html).replace(/#0091D2/gi,'#009999').replace(/#0072A8/gi,'#007A7A').replace(/#EEF5FF/gi,'#E6F6F6').replace(/#CFE3F5/gi,'#B8E3E3');}
 function renderAdminFcDashboard(rawForecasts){
   const allFc=rawForecasts||[];
 
@@ -5111,7 +5293,7 @@ function renderAdminFcDashboard(rawForecasts){
     h+='<div style="background:#fff;border:1px solid #e8e5de;border-radius:10px;padding:2.5rem;text-align:center;color:#888;font-size:13px">';
     h+=allFc.length?'No forecasts for this year yet.':SUPABASE_READY?'No forecasts in the database yet.':'No forecasts saved in this browser yet.';
     h+='</div></div>';
-    document.getElementById('main').innerHTML=h;
+    document.getElementById('main').innerHTML=adminFcTint(h);
     return;
   }
 
@@ -5145,9 +5327,6 @@ function renderAdminFcDashboard(rawForecasts){
   h+='<div class="met"><div class="mval" style="color:'+(actualPct==null?'#9ca3af':fillClr(actualPct))+'">'+pctText(actualPct)+'</div><div class="mlbl">Actual circularity</div></div>';
   h+='</div></div>';
 
-  // Ops view: volumes by stream + ranked material volumes report
-  const fcVolHtml=adminFcVolumesHtml(filtered);
-  h+=fcVolHtml.cards;
 
   // Expected status breakdown (across all materials in the filtered forecasts)
   const allMats=filtered.flatMap(f=>f.materials||[]);
@@ -5179,6 +5358,15 @@ function renderAdminFcDashboard(rawForecasts){
   h+='<div class="sechd sechd-first">Insights</div>';
   h+='<div class="fc-grid">';
 
+  // Insight A: Top 10 circular businesses (rated above 50%), first like the plans dashboard
+  h+='<div class="insight-card">';
+  h+=iconBox(svgAward);
+  h+='<div class="insight-label" style="color:#003A5D">Top 10 circular businesses</div>';
+  const fcTop=fcCirc.filter(x=>x.pct>50).slice(0,10);
+  if(fcTop.length){for(let i=0;i<fcTop.length;i++){const f2=fcTop[i];const col=fillClr(f2.pct);h+='<div class="insight-row"><span style="color:#aaa;font-size:10px;width:14px;flex-shrink:0">'+(i+1)+'</span><span style="flex:1;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f2.name)+'</span><span style="color:'+col+';font-weight:700;font-size:12px;margin-right:8px">'+f2.pct+'%</span><div class="insight-bar-wrap"><div class="insight-bar" style="background:'+col+';width:'+f2.pct+'%"></div></div></div>';}}
+  else h+='<div style="color:#aaa;font-size:12px;padding-top:4px">'+(fcCirc.length?'No business is above 50% yet.':'No circularity data yet.')+'</div>';
+  h+='</div>';
+
   // Insight B: Materials by expected status
   h+='<div class="insight-card">';
   h+=iconBox(svgList);
@@ -5195,25 +5383,19 @@ function renderAdminFcDashboard(rawForecasts){
   else h+='<div style="color:#aaa;font-size:12px;padding-top:4px;text-align:center">Post-event actuals will appear here once bump-out data is recorded.</div>';
   h+='</div>';
 
-  // Insight D: Circularity by organisation
-  h+='<div class="insight-card">';
-  h+=iconBox(svgAward);
-  h+='<div class="insight-label" style="color:#003A5D">Circularity by organisation</div>';
-  if(fcCirc.length){for(let i=0;i<Math.min(fcCirc.length,5);i++){const f2=fcCirc[i];const col=fillClr(f2.pct);h+='<div class="insight-row"><span style="color:#aaa;font-size:10px;width:14px;flex-shrink:0">'+(i+1)+'</span><span style="flex:1;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(f2.name)+'</span><span style="color:'+col+';font-weight:700;font-size:12px;margin-right:8px">'+f2.pct+'%</span><div class="insight-bar-wrap"><div class="insight-bar" style="background:'+col+';width:'+f2.pct+'%"></div></div></div>';}}
-  else h+='<div style="color:#aaa;font-size:12px;padding-top:4px">No circularity data yet.</div>';
-  h+='</div>';
-
   h+='</div></div>'; // end insights grid + section
+
+  // Ops view: volumes by stream + ranked material volumes report
+  const fcVolHtml=adminFcVolumesHtml(filtered);
+  h+=fcVolHtml.cards;
 
   // ── Forecasts table ───────────────────────────────────────────────────────
   h+='<div class="admin-section">';
   h+='<div class="sechd sechd-first">Submitted forecasts ('+filtered.length+')</div>';
   h+='<div style="overflow-x:auto;margin-bottom:1.5rem"><table class="admin-table">';
-  h+='<thead><tr><th>Business</th><th>Activation</th><th>TA-ID</th><th>Materials</th><th>Take-back</th><th>Waste</th><th>Circularity</th><th>Last saved</th></tr></thead>';
+  h+='<thead><tr><th>Business</th><th>Activation</th><th>TA-ID</th><th>Materials</th><th>Circularity</th><th>Last saved</th></tr></thead>';
   h+='<tbody>';
   for(const f of filtered){
-    const frep=fcVolumeReport([f]);
-    const fvol=k=>{const t=fcUnitTotalsText(frep.streams[k].byUnit,frep.units);return t.length?t.map(esc).join('<br>'):'<span style="color:#c5ccd3">&ndash;</span>';};
     const mats=(f.materials||[]).map(m=>({stat:m.stat}));
     const sc=circStats(mats,'stat');
     const _noSc=sc.total===0;
@@ -5225,10 +5407,8 @@ function renderAdminFcDashboard(rawForecasts){
     const _bp=f.profile&&(f.profile.bpOrg||f.profile.bpContactEmail);
     h+='<td><strong>'+esc(f.profile&&f.profile.org?f.profile.org:'Unnamed')+'</strong><br><span style="color:#aaa;font-size:10px">'+esc(f.profile&&f.profile.role?f.profile.role:'')+'</span>'+(f.importSource?' <span style="display:inline-block;background:#E6F6F6;color:#007A7A;border-radius:10px;padding:1px 7px;font-size:9.5px;font-weight:700;vertical-align:1px">Admin import</span>':'')+(_bp?'<div style="font-size:10px;color:#555;margin-top:3px">Build partner: '+esc(f.profile.bpOrg||'-')+'</div>':'')+(()=>{const ms=f.materials||[],k=ms.filter(m=>fcMatGaps(m).length).length;return k?'<div style="margin-top:3px"><span class="ac-miss" style="margin-top:0">'+k+' of '+ms.length+' material'+(ms.length===1?'':'s')+' missing data</span></div>':'';})()+'</td>';
     h+='<td style="font-size:12px;font-weight:700;color:#0C1B47">'+esc(act)+'</td>';
-    h+='<td><span style="font-family:monospace;font-size:11px;white-space:nowrap;color:#0091D2;font-weight:700">'+code+'</span></td>';
+    h+='<td><a href="#" data-code="'+esc(code)+'" onclick="event.preventDefault();adminOpenForecast(this.dataset.code)" title="Open this forecast" style="font-family:monospace;font-size:11px;white-space:nowrap;color:#0091D2;font-weight:700;text-decoration:underline">'+code+'</a></td>';
     h+='<td>'+(f.materials||[]).length+' materials</td>';
-    h+='<td style="white-space:nowrap;font-size:11px;font-weight:700;color:#1F8A4C">'+fvol('takeback')+'</td>';
-    h+='<td style="white-space:nowrap;font-size:11px;font-weight:700;color:#A32E2E">'+fvol('waste')+'</td>';
     h+='<td><span class="admin-stat" style="background:'+statBg+';color:'+statCol+'">'+(_noSc?'-':pctText(sc.pctExact))+'</span></td>';
     h+='<td style="white-space:nowrap;font-size:11px">'+fmtDate(f.savedAt||f.createdAt)+'<br><span style="color:#aaa">'+(f.actualsLoggedAt?'✓ Actuals logged':'Actuals pending')+'</span></td>';
     h+='</tr>';
@@ -5244,7 +5424,7 @@ function renderAdminFcDashboard(rawForecasts){
   if(SUPABASE_READY)h+='<button onclick="loadAdminForecastsInto()" style="font-size:12px;padding:8px 16px;border:1px solid #ddd;color:#555;background:#fff;border-radius:7px;cursor:pointer">Refresh</button>';
   h+='</div>';
 
-  document.getElementById('main').innerHTML=h;
+  document.getElementById('main').innerHTML=adminFcTint(h);
 }
 
 // ── Combined report: materials plans + forecasts in one material volumes report ──
@@ -5303,6 +5483,7 @@ function renderAdminMerged(){
   const mVolHtml=adminVolumesHtml(lines,{title:'Top materials',auto:true});
   h+=mVolHtml.cards+mVolHtml.report;
   h+='<div class="admin-section" style="display:flex;gap:8px;flex-wrap:wrap">';
+  h+='<button onclick="exportAdminVolumesXLSX()" style="font-size:12px;padding:8px 16px;border:1px solid #0091D2;color:#0091D2;background:#EEF5FF;border-radius:7px;cursor:pointer">Export report (Excel)</button>';
   if(SUPABASE_READY)h+='<button onclick="loadAdminMergedInto()" style="font-size:12px;padding:8px 16px;border:1px solid #ddd;color:#555;background:#fff;border-radius:7px;cursor:pointer">Refresh</button>';
   h+='</div>';
   document.getElementById('main').innerHTML=h;
@@ -5515,6 +5696,7 @@ function renderForm(){
   const segs=sn.map((_,i)=>`<div class="seg ${i<step?'done':i===step?'active':''}"></div>`).join('');
   const lbls=sn.map((n,i)=>`<div class="plbl ${i<step?'done':i===step?'active':''}">${n}</div>`).join('');
   let c=`<div style="margin-bottom:1.25rem"><div class="prog-segs">${segs}</div><div class="prog-lbls">${lbls}</div></div>`;
+  c+=adminBackBarHtml('plan',plan.id);
   if(isEg)c+=`<div style="background:#FAEEDA;border-radius:8px;padding:9px 12px;font-size:12px;color:#854F0B;margin-bottom:1rem;display:flex;align-items:center;gap:8px"><span>&#128196; This is an example plan only.</span></div>`;
   if(step===0){c+=stepAbout(plan);setTimeout(abqInit,0);}
   else if(step===1)c+=(S._reportMode?stepReport(plan):stepAssets(plan));
