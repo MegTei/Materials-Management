@@ -2419,7 +2419,7 @@ function fcRpInner(fc){
 function fcIsReport(){return !!(S.fc&&S.fc.draft&&S._fcReportFor&&S._fcReportFor===S.fc.draft.id);}
 
 function fcStartNew(){S._fcDirty=false;S._fcReportFor=null;S._fcFromHub=false;S._fcDoor=null;S._fcExpanded={};S._fcQ=0;S.fc={mode:'new',draft:newForecast(),stage:'details'};S.screen='home';render();}
-function fcBackToLanding(){if(fcImportMode())return fcImpReturn();S._fcDirty=false;S._fcReportFor=null;S.fc={mode:'landing'};S.screen='home';render();}
+function fcBackToLanding(){if(fcImportMode())return fcImpReturn();if(navDirty()){confirmLeaveIfUnsaved(()=>{S._fcDirty=false;if(S.fc)S.fc.pending=false;fcBackToLanding();});return;}S._fcDirty=false;S._fcReportFor=null;S.fc={mode:'landing'};S.screen='home';render();}
 // The Summary page's "Save & exit" — the data itself was already persisted by the
 // Details page's plain Save (fcSaveForecast); this is the point the user is actually
 // done, so it's where the confirmation email belongs, then exits to the landing view.
@@ -2872,6 +2872,7 @@ function fcConfirmDelMaterial(mid,btn){
 function fcDelMaterial(mid){
   if(S.fc.draft.materials.length<=1){showToast('A forecast needs at least one material.');return;}
   S.fc.draft.materials=S.fc.draft.materials.filter(m=>m.id!==mid);
+  if(fcFormOpen())S._fcDirty=true; // a deleted material is a change to save
   const wrap=document.getElementById('fc-mats');
   if(wrap){let h='';S.fc.draft.materials.forEach((m,i)=>{h+=fcMatRowHtml(m,i);});wrap.innerHTML=h;}
 }
@@ -5190,7 +5191,7 @@ async function adminOpenPlan(code,aid,mid){
   try{plan=await planDB.loadById(code);}catch(e){plan=null;}
   if(!plan){showToast('Could not open '+code+' — try Refresh');return;}
   S.plan=JSON.parse(JSON.stringify(plan));
-  S.formOrigin='update';S.screen='form';S.plan.step=1;S._unsaved=false;S._reportMode=false;S._assetQ='';
+  S.formOrigin='update';S.screen='form';S.plan.step=1;S._unsaved=true;S._reportMode=false;S._assetQ=''; // landing on Assets counts as unsaved, as Next from About you does
   S._fromAdmin={kind:'plan',id:S.plan.id,view:view};
   const hit=aid?(S.plan.assets||[]).find(a=>a.id===aid):null;
   (S.plan.assets||[]).forEach(a=>{a.expanded=a===hit;});
@@ -5214,6 +5215,7 @@ async function adminOpenForecast(code,mid){
   S.fc={mode:'new',draft:fc,isUpdate:true};
   if(mid)S.fc.stage='forecast'; // straight to the materials
   S._fromAdmin={kind:'fc',id:fc.id,view:view};
+  S._fcDirty=true; // leaving asks Save now/ Leave without saving/ Stay, as for plans
   S.tab='forecast';S.screen='home';
   render();
   window.scrollTo({top:0});
