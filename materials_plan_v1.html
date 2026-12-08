@@ -4519,7 +4519,7 @@ function adminFcYearFilter(all){
   const out=all.filter(f=>(f.profile&&f.profile.eventYear?f.profile.eventYear:'Unknown')===sel);
   return out.length?out:all;
 }
-function fcVolFilter(){const f=sessionStorage.getItem(S.adminView==='merged'?'adminMergedStat':'adminFcFilter');return['offsite','takeback','waste','unsure'].includes(f)?f:'all';}
+function fcVolFilter(){if(S.adminView==='merged')return'all';const f=sessionStorage.getItem('adminFcFilter');return['offsite','takeback','waste','unsure'].includes(f)?f:'all';}
 function adminPlanYearFilter(all){
   const sel=sessionStorage.getItem('adminYear')||'all';
   if(sel==='all')return all;
@@ -4551,7 +4551,7 @@ function adminVolRerender(){
   else if(S.adminView==='merged')renderAdminMerged();
   else renderAdminDashboard(S._adminPlans||[]);
 }
-function adminFcSetFilter(k){sessionStorage.setItem('adminFcFilter',k);adminVolRerender();}
+function adminFcSetFilter(k){sessionStorage.setItem('adminFcFilter',k);S._fcCatClosed={};adminVolRerender();} // a filter opens the categories it matches
 // Open/close a material's other sizing types in place (state kept so a re-render doesn't snap it shut).
 function adminFcToggleVol(tr){
   const key=tr.dataset.vk;if(!S._fcVolOpen)S._fcVolOpen={};
@@ -4974,7 +4974,6 @@ function adminVolumesHtml(linesAll,top){
   h+='<div class="sechd sechd-first" style="margin:0;flex:1;min-width:180px">Material volumes report</div>';
   const seg=(m,l)=>'<button onclick="adminSetVolMode(&#39;'+m+'&#39;)" style="font-size:12px;font-weight:700;padding:5px 12px;border:none;cursor:pointer;background:'+(mode===m?'#0C1B47':'#fff')+';color:'+(mode===m?'#fff':'#555')+'">'+l+'</button>';
   if(merged)h+='<div style="position:relative;width:280px;max-width:100%"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;color:#aaa;pointer-events:none">&#128269;</span><input type="text" id="adm-vr-q" value="'+esc(sessionStorage.getItem('adminVrQ')||'')+'" autocomplete="off" spellcheck="false" placeholder="Search materials, e.g. ACP" oninput="adminVrInput(this)" style="margin:0;height:34px;padding:6px 28px 6px 30px;font-size:12px"><button type="button" onclick="adminVrClear()" title="Clear search" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;background:none;border:none;cursor:pointer;color:#bbb;font-size:15px;padding:2px 6px;line-height:1">&times;</button></div>';
-  if(merged)h+='<label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em">Expected status '+adminStatSelectHtml('adminMergedStat',['all','offsite','waste','takeback','unsure'])+'</label>';
   h+='<span style="display:inline-flex;border:1.5px solid #0C1B47;border-radius:20px;overflow:hidden;margin-right:6px">'+seg('volume','Known volume')+seg('common','Most common')+'</span>';
   const chip=(k,l)=>'<button onclick="adminFcSetFilter(&#39;'+k+'&#39;)" style="font-size:12px;font-weight:700;padding:5px 12px;border-radius:20px;cursor:pointer;border:1.5px solid '+(flt===k?'#0091D2':'#d0cdc7')+';background:'+(flt===k?'#0091D2':'#fff')+';color:'+(flt===k?'#fff':'#555')+'">'+l+'</button>';
   if(!merged)h+='<span style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em">Filter</span>'+chip('all','All')+chip('offsite','Reuse')+chip('takeback','Take-back')+chip('waste','Waste')+chip('unsure','Unsure');
@@ -4988,7 +4987,7 @@ function adminVolumesHtml(linesAll,top){
     hitsF.forEach(l=>{(vrByKey[volLineKey(l)]||(vrByKey[volLineKey(l)]=[])).push(l);});
     const nOrg=new Set(hitsF.map(l=>l.org)).size;
     const noVol=mode==='common'?0:hitsF.filter(l=>!(fcStream(l.stat)&&fcVolNum(l.vol)!=null&&fcUnitNorm(l.vunit).unit)).length;
-    h+='<div style="font-size:12px;color:#0C1B47;margin:-4px 0 10px">'+(hitsF.length?'<b>'+fcEntries(hitsF.length)+'</b> from <b>'+nOrg+'</b> business'+(nOrg===1?'':'es')+' match &ldquo;'+esc(vrQ)+'&rdquo;'+(flt==='all'?'':' with expected status '+ADMIN_STAT_LBL[flt])+'. Click an entry to open its plan or forecast.'+(noVol?' <span style="color:#854F0B">'+noVol+' without a volume show under &ldquo;Most common&rdquo;.</span>':''):'No materials match &ldquo;'+esc(vrQ)+'&rdquo;'+(flt==='all'?'':' with expected status '+ADMIN_STAT_LBL[flt])+'.')+' <a href="#" onclick="event.preventDefault();adminVrClear()" style="color:#0091D2;font-weight:600">Clear search</a></div>';
+    h+='<div style="font-size:12px;color:#0C1B47;margin:-4px 0 10px">'+(hitsF.length?'<b>'+fcEntries(hitsF.length)+'</b> from <b>'+nOrg+'</b> business'+(nOrg===1?'':'es')+' match &ldquo;'+esc(vrQ)+'&rdquo;'+'. Click an entry to open its plan or forecast.'+(noVol?' <span style="color:#854F0B">'+noVol+' without a volume show under &ldquo;Most common&rdquo;.</span>':''):'No materials match &ldquo;'+esc(vrQ)+'&rdquo;'+'.')+' <a href="#" onclick="event.preventDefault();adminVrClear()" style="color:#0091D2;font-weight:600">Clear search</a></div>';
     if(!hitsF.length){h+='</div>';return{cards:cardsHtml,report:h};}
   }
   const vrRows=(g,ck)=>{
@@ -5040,7 +5039,6 @@ function adminVolumesHtml(linesAll,top){
   const catRow=(cg,ci,ck,cells)=>{
     const shut=!!S._fcCatClosed[ck],others=(cg.units||[]).slice(1);
     const bits=[cg.items.length+' material'+(cg.items.length===1?'':'s'),fcEntries(cg.entries)];
-    if(mode!=='common'&&others.length)bits.push('also sized in '+esc(others.map(u=>fcFmtVol(cg.byUnit[u].total)+' '+u).join(', ')));
     return'<tr data-vc="'+esc(ck)+'" onclick="adminToggleCat(this)" title="Show or hide the materials in this category" style="cursor:pointer;background:#EEF5FF"><td style="color:#0072A8;font-weight:800">'+(ci+1)+'</td><td><span class="fccat-chev" style="display:inline-block;width:16px;color:#0091D2;font-size:11px">'+(shut?'&#9654;':'&#9660;')+'</span><strong style="color:#0C1B47;font-size:13.5px">'+esc(cg.cat)+'</strong><br><span style="display:inline-block;width:16px"></span>'+muted(bits.join(' &middot; '))+'</td>'+(merged?'<td style="font-size:12px;color:#0C1B47;font-weight:600">'+cg.orgs.size+' business'+(cg.orgs.size===1?'':'es')+'</td>':'')+cells+'</tr>';
   };
   const lineName=g=>'<td style="padding-left:24px"><strong style="color:#0C1B47">'+esc(g.name)+'</strong>'+srcBadge(g.srcs);
@@ -5089,15 +5087,23 @@ function adminVolumesHtml(linesAll,top){
   const kcell=(r,k)=>'<td style="text-align:left;white-space:nowrap;font-size:11px;'+(r[k]>0?'color:#333':'color:#c5ccd3')+'">'+(r[k]>0?fcFmtVol(r[k])+' <span style="color:#5B6B7B">'+esc(r.unit)+'</span>':'&ndash;')+'</td>';
   const volTd=r=>'<td style="text-align:left;white-space:nowrap"><strong style="font-size:13px;color:#0C1B47">'+fcFmtVol(r.total)+'</strong> <span style="color:#5B6B7B;font-size:11px">'+esc(r.unit)+'</span></td>';
   const kvolTd=r=>'<td style="text-align:left;white-space:nowrap;font-size:11px"><strong style="color:#0C1B47">'+fcFmtVol(r.total)+'</strong> <span style="color:#5B6B7B">'+esc(r.unit)+'</span></td>';
+  // Heading cells (category and material line): every sizing it holds, main sizing first, one per line.
+  const stackCells=list=>{
+    if(!list.length)return'<td colspan="5"></td>';
+    const vol='<td style="text-align:left;white-space:nowrap">'+list.map(r=>'<strong style="font-size:13px;color:#0C1B47">'+fcFmtVol(r.total)+'</strong> <span style="color:#5B6B7B;font-size:11px">'+esc(r.unit)+'</span>').join('<br>')+'</td>';
+    const pc=k=>{const col=k==='offsite'?'#1F8A4C':S_(k).col;const xs=list.filter(r=>r[k]>0).map(r=>fcFmtVol(r[k])+' <span style="font-weight:500;font-size:11px">'+esc(r.unit)+'</span>');return'<td style="text-align:left;white-space:nowrap;'+(xs.length?'font-weight:700;color:'+col:'color:#c5ccd3')+'">'+(xs.length?xs.join('<br>'):'&ndash;')+'</td>';};
+    return vol+pc('offsite')+pc('takeback')+pc('waste')+pc('unsure');
+  };
+  const catCells=cg=>stackCells((cg.units||[]).map(u=>Object.assign({unit:u},cg.byUnit[u])));
   volCatGroups(model,'volume',flt).forEach((cg,ci)=>{
-    const ck='k|'+cg.cat.toLowerCase(),m0=cg.main;
-    h+=catRow(cg,ci,ck,m0?volTd(m0)+cell(m0,'offsite')+cell(m0,'takeback')+cell(m0,'waste')+cell(m0,'unsure'):'<td colspan="5"></td>');
+    const ck='k|'+cg.cat.toLowerCase();
+    h+=catRow(cg,ci,ck,catCells(cg));
     cg.items.forEach(g=>{
       if(vrQ)g.kids=[];
       const r=g.main,multi=g.kids.length>0,key='v|'+volLineKey(g),open=multi&&!!S._fcVolOpen[key];
       h+=rowOpen(key,multi,g,ck)+'<td></td>'+lineName(g)+subLine(g,g.lines,multi,open)+'</td>';
       if(merged)h+=bizMain(g);
-      h+=volTd(r)+cell(r,'offsite')+cell(r,'takeback')+cell(r,'waste')+cell(r,'unsure')+'</tr>';
+      h+=stackCells(g.vols)+'</tr>';
       h+=vrRows(g,ck);
       g.kids.forEach(q=>{
         h+=kidOpen(key,ck,open)+'<td></td>'+kidLabel(g,q,q.unit!==r.unit);
@@ -5141,12 +5147,6 @@ function adminToggleCat(tr){
   adminCatAllSync(tr.closest('table'));
 }
 
-// ── Expected status setting (8 Dec 2026) ─────────────────────────────────────
-// all = Total. offsite = Reuse. Stored in sessionStorage.
-const ADMIN_STAT_LBL={all:'Total',offsite:'Reuse',waste:'Waste',takeback:'Take-back',unsure:'Unsure'};
-function adminStat(key){const v=sessionStorage.getItem(key);return ADMIN_STAT_LBL[v]?v:'all';}
-function adminSetStat(key,v){sessionStorage.setItem(key,ADMIN_STAT_LBL[v]?v:'all');adminVolRerender();}
-
 // ── Search in the Combined report's Material volumes report ─────────────────
 // Matches what the partner entered and the reporting category/ line (ACP wording also by
 // "ACP"/ "ACM"/ "composite", whatever line it lands on). Entries open their plan/ forecast.
@@ -5162,15 +5162,10 @@ function adminVrRerender(){
 }
 function adminVrInput(el){
   sessionStorage.setItem('adminVrQ',String(el.value||''));
+  S._fcCatClosed={}; // a search opens the categories it matches
   clearTimeout(S._vrT);S._vrT=setTimeout(adminVrRerender,250);
 }
-function adminVrClear(){sessionStorage.removeItem('adminVrQ');adminVrRerender();}
-// Expected status dropdown (Combined report, beside the search: Total/ Reuse/ Waste/ Take-back/ Unsure).
-function adminStatSelectHtml(key,ks){
-  const sel=adminStat(key);
-  return'<select aria-label="Expected status filter" onchange="adminSetStat(&#39;'+key+'&#39;,this.value)" style="margin:0;height:34px;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:#0C1B47;padding:3px 8px;border:1.5px solid '+(sel==='all'?'#d0cdc7':'#0091D2')+';border-radius:7px;background:#fff;width:auto;font-family:inherit">'
-    +ks.map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+ADMIN_STAT_LBL[k]+'</option>').join('')+'</select>';
-}
+function adminVrClear(){sessionStorage.removeItem('adminVrQ');S._fcCatClosed={};adminVrRerender();}
 // Search-only aliases (reporting is not changed): ACP/ ACM wording, brand names included,
 // is found by "ACP", "ACM" or "composite" whatever line the reporting rules give it.
 function adminMsAlias(t){
