@@ -1721,7 +1721,9 @@ const FC_MAT_LEGACY={
 // Precinct application for forecast materials (sits beside field 1, as in the
 // W&R forecast template). Matches the section headings partner materials
 // registers are grouped by, so a bulk submission maps straight across.
-const FC_PREC_APPS=['Flooring & ramps','Internal fitout','External walling','Cladding','Framework','Signage','Handrails','Trims & angles','Other'];
+const FC_PREC_APPS=['Cladding & facades','Custom build/ bespoke structure','External walling','Flooring, ramps & handrails','Framework & structures','Furniture & pots','Internal fitout','Lightboxes & neons','Signage & graphics','Other'];
+// Old forecast application names -> new (9 Dec 2026). "Trims & angles" has no new name: kept as entered.
+const FC_APP_LEGACY={'Flooring & ramps':'Flooring, ramps & handrails','Handrails':'Flooring, ramps & handrails','Cladding':'Cladding & facades','Framework':'Framework & structures','Signage':'Signage & graphics'};
 function fcMatOptsHtml(val){
   let h='<option value="">-Select materials-</option>';
   FC_MAT_GROUPS.forEach(g=>{
@@ -1771,6 +1773,7 @@ function migrateForecast(fc){
     if(m.yearBuilt==null)m.yearBuilt='';
     if(m.assetName==null)m.assetName='';
     if(m.precinctApp==null)m.precinctApp='';
+    if(m.precinctApp&&FC_APP_LEGACY[m.precinctApp])m.precinctApp=FC_APP_LEGACY[m.precinctApp];
     if(m.materialName==null)m.materialName='';
     if(m.detail&&FC_MAT_LEGACY[m.detail])m.detail=FC_MAT_LEGACY[m.detail];
     if(m.actual){
@@ -3873,14 +3876,15 @@ function fcImpMatch(text,section){
 }
 function fcImpPrecApp(section){
   const s=String(section||'').toLowerCase();
-  if(/floor|ramp|stair|deck/.test(s))return 'Flooring & ramps';
+  if(/light\s?box|neon/.test(s))return 'Lightboxes & neons';
+  if(/custom|bespoke/.test(s))return 'Custom build/ bespoke structure';
+  if(/floor|ramp|stair|deck|handrail/.test(s))return 'Flooring, ramps & handrails';
   if(/internal\s*fit/.test(s))return 'Internal fitout';
   if(/external\s*wall/.test(s))return 'External walling';
-  if(/cladding/.test(s))return 'Cladding';
-  if(/frame/.test(s))return 'Framework';
-  if(/sign/.test(s))return 'Signage';
-  if(/handrail/.test(s))return 'Handrails';
-  if(/trim|angle/.test(s))return 'Trims & angles';
+  if(/cladding|fa[cç]ade/.test(s))return 'Cladding & facades';
+  if(/frame|structure/.test(s))return 'Framework & structures';
+  if(/furniture|\bpots?\b|planter/.test(s))return 'Furniture & pots';
+  if(/sign|graphic/.test(s))return 'Signage & graphics';
   return 'Other';
 }
 const _impT=v=>String(v==null?'':v).replace(/\s+/g,' ').trim();
@@ -4364,8 +4368,15 @@ function matAppName(a){
   return hit||APP_ALIAS[k]||s;
 }
 const FC_APP_MAP={'Internal fitout':'Joinery/ cabinetry/ wall flats','External walling':'Precinct facades & cladding','Cladding':'Precinct facades & cladding','Framework':'Framing & structures','Signage':'Signage & wayfinding','Other':'Other'};
-function fcAppName(a,cat){
+function fcAppName(a,cat,text){
   const s=String(a||'').trim();if(!s)return'';
+  // New forecast names (9 Dec 2026)
+  if(s==='Flooring, ramps & handrails')return /ramp|stair|hand\s?rail|\brails?\b|balustrad|nosing/i.test(String(text||''))?'Stairs & ramps':(cat==='Outdoor flooring'?'Flooring - outdoor':'Flooring - indoor');
+  if(s==='Signage & graphics')return /^(SAV|PVC banners|Paint & finishes|Textiles\/ fabrics)$/.test(String(cat||''))?'Graphics/ surfaces':'Signage & wayfinding';
+  if(s==='Cladding & facades')return'Precinct facades & cladding';
+  if(s==='Custom build/ bespoke structure')return'Custom build';
+  if(s==='Framework & structures')return'Framing & structures';
+  if(/^trims & angles$/i.test(s))return'Other'; // retired option: the wording decides (element groups)
   if(/^handrails$/i.test(s))return'Stairs & ramps';
   if(/^(flooring & ramps|trims & angles)$/i.test(s))return cat==='Outdoor flooring'?'Flooring - outdoor':'Flooring - indoor';
   return FC_APP_MAP[s]||matAppName(s);
@@ -4420,7 +4431,7 @@ function fcLines(forecasts){
     for(const m of ((f&&f.materials)||[])){
       const mt=fcMatType(m),name=mt.name;
       if(!name)continue;
-      out.push({org:org,role:role,bp:bp,cat:mt.cat,name:name,ftype:mt.ftype,app:(a=>a&&a!=='Other'?a:(matElementApp([mt.raw,m.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||a))(fcAppName(m.precinctApp,mt.cat)),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Forecasts',oth:mt.how==='other',code:fcCode(f.id),mid:m.id,asset:m.assetName||m.precinctLocation||''});
+      out.push({org:org,role:role,bp:bp,cat:mt.cat,name:name,ftype:mt.ftype,app:(a=>a&&a!=='Other'?a:(matElementApp([mt.raw,m.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||a))(fcAppName(m.precinctApp,mt.cat,[mt.raw,m.assetName].join(' '))),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Forecasts',oth:mt.how==='other',code:fcCode(f.id),mid:m.id,asset:m.assetName||m.precinctLocation||''});
     }
   }
   return out;
@@ -5504,7 +5515,7 @@ function exportAdminFcCSV(){
           code,
           m.precinctLocation||'',m.precinctApp||'',m.assetName||'',m.yearBuilt||'',m.detail==='Other'?(m.detailOther||'Other'):(m.detail||''),m.materialName||'',m.vol||'',m.vunit||'',m.stat||'',m.statTakeBack||'',fcMatOutcome(m),
           m.receivingOrg||'',m.takeBackProgram||(m.actual&&(m.actual.takeBackProgram||m.actual.takeBackNote))||'',
-          ...(()=>{const mt=fcMatType(m);return[mt.cat,mt.name,fcAppName(m.precinctApp,mt.cat),{list:'From the list',matched:'Matched from description',other:'Not matched'}[mt.how]||''];})()
+          ...(()=>{const mt=fcMatType(m);return[mt.cat,mt.name,fcAppName(m.precinctApp,mt.cat,[mt.raw,m.assetName].join(' ')),{list:'From the list',matched:'Matched from description',other:'Not matched'}[mt.how]||''];})()
         ]);
       }
     }
