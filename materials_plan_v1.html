@@ -3824,22 +3824,39 @@ async function loadAdminForecasts(){
 // material named, or a bonding word, or "not separated". A frame it's fixed to, or a finish on
 // its face (SAV, print, paint, wood-grain look), is not another material. Separated = ACP plus a
 // positive "separated" or "standalone". Plain ACP stays "standalone or separated" as before.
-const ACP_WORD='(\\b(acp|acm)\\b|alumin\\w*\\s*composite|alucobond|probond|alpolic|vitrabond)';
+// Brand names count as ACP/ ACM (22 Dec 2026). To add a brand, add a row: [pattern, name shown in reports].
+// Vitradual and MondoClad are solid aluminium, not composite, so they are not on this list.
+const ACP_BRANDS=[['alucobond','Alucobond'],['alucore','Alucore'],['alpolic','Alpolic'],['probond','Probond'],['di-?bond','Dibond'],['vitra\\s?core','Vitracore'],['vitra\\s?bond','Vitrabond'],
+  ['alcadex','Alcadex'],['reynobond','Reynobond'],['alu\\s?poly','AluPOLY'],['alupanel','Alupanel'],['signbond','Signbond'],['larson[\\s-]+(pe|fr|a2|panel|alucoil)','Larson']];
+const ACP_WORD='(\\b(acp|acm)s?\\b|\\balu(min\\w*)?[\\s-]*composite|composite[\\s-]*alumin\\w*[\\s-]*(panel|sheet|clad)|\\b('+ACP_BRANDS.map(b=>b[0]).join('|')+'))';
 const ACP_NEG='(not|non|un|never|cannot\\s+be|can\'?t\\s+be|won\'?t\\s+be|will\\s+not\\s+be)';
 const ACP_POS_SEP='((?<!'+ACP_NEG+'[\\s-]*)separat|stand[\\s-]?alone)';
 const ACP_OTHER='(ply|plywood|form\\s?ply|mdf|particle\\s?board|chip\\s?board|osb|lvl|timber|wood|foam\\w*|pvc|polystyrene|eps|xps|honeycomb|plaster\\s?board|gyprock|fibre\\s?cement|cement\\s?sheet\\w*|villaboard|compressed\\s+sheet|polycarb\\w*|acrylic|perspex|core?flute|steel|glass|stone|hpl|melamine|weathertex|hardboard|masonite)';
 const ACP_NOT_BOND='(?![\\s-]*(frame|framing|stud|batten|sub[\\s-]?frame|post|structure|support|grain|look|effect|finish|print))';
-const ACP_SUB='(bonded|laminat\\w*|glued|adhered|adhesive|backed|backing|sandwich\\w*|substrate|'+ACP_NEG+'[\\s-]*separat|\\b'+ACP_OTHER+'\\b'+ACP_NOT_BOND+')';
+const ACP_SUB='(bonded(?!\\s+alumin)|laminat\\w*|glued|adhered|adhesive|backed|backing|sandwich\\w*|substrate|'+ACP_NEG+'[\\s-]*separat|\\b'+ACP_OTHER+'\\b'+ACP_NOT_BOND+')';
 const ACP_BONDED_RX=new RegExp('^(?=.*'+ACP_WORD+')(?=.*'+ACP_SUB+')(?!.*'+ACP_POS_SEP+')','i');
 const ACP_SEPARATED_RX=new RegExp('^(?=.*'+ACP_WORD+')(?=.*'+ACP_POS_SEP+')','i');
+const ACP_ANY_RX=new RegExp(ACP_WORD,'i');
+const PLY_WORD='\\b(ply|plywood|form\\s?ply)\\b';
+// Aluminium panel/ sheet/ skin fixed onto ply is treated the same as ACP bonded to ply (22 Dec 2026).
+const ALU_SHEET='(alumin\\w*[\\s-]*(\\w+[\\s-]+)?(panel|sheet|skin|fac(e|ed|ing)\\b|clad)|vitra\\s?dual)';
+const ALU_PLY_RX=new RegExp('^(?=.*'+ALU_SHEET+')(?=.*'+PLY_WORD+ACP_NOT_BOND+')(?=.*(\\b(on|onto|to|with)\\b|bonded|glued|adhered|laminat|back(ed|ing)|skin|face|clad|substrate))(?!.*'+ACP_POS_SEP+')','i');
+const ALU_PLY_SEP_RX=new RegExp('^(?=.*'+ALU_SHEET+')(?=.*'+PLY_WORD+')(?=.*'+ACP_POS_SEP+')','i');
+const ACP_PLY_RX=new RegExp('^(?=.*'+ACP_WORD+')(?=.*'+PLY_WORD+')','i');
+// Paint bought for/ put on ACP is paint; painted or printed ACP is ACP.
+const ACP_PAINT_NEG='(?!.*\\bpaint\\w*\\s+(for|on|onto|to|over)\\b)';
 const FC_IMP_RULES=[
   // [test on material text, field 3 label]. Order matters: first match wins.
+  // ACP/ ACM first, so a painted, printed or rendered ACP is not read as its finish (22 Dec 2026)
+  [new RegExp(ACP_BONDED_RX.source.replace('^','^'+ACP_PAINT_NEG),'i'),'ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated'],
+  [ALU_PLY_RX,'ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated'],
+  [new RegExp('^'+ACP_PAINT_NEG+'.*('+ACP_WORD+'|\\bncp\\b|non-combustible panel)','i'),'ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting'],
+  [/vitra\s?dual/i,'Aluminium'],
+  [ALU_PLY_SEP_RX,'Aluminium'],
   [/\b2\s?pac\b|oil[\s-]?based|solvent|enamel/i,'Oil/ solvent based paint'],
   [/\bpaint\b/i,'Water based paint'],
   [/render|stucco/i,'Facades (timber sheets) with finishes (stucco/ renders)'],
   [/acrylic|perspex|plexiglas|solid surface|meganite|corian/i,'Acrylic/ Perspex'],
-  [ACP_BONDED_RX,'ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated'],
-  [/\bacp\b|\bacm\b|alumin\w* composite|alucobond|probond|\bncp\b|non-combustible panel/i,'ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting'],
   [/polycarb|danpal|solasafe|tuffak|zenolex/i,'Various plastics - Polycarbonate'],
   [/self[\s-]?adhesive|\bsav\b|decal|controltac|graphic film|vinyl graphic|wrap film|vinyl wrap|di-?noc|overlaminate|frosting/i,'Graphics - Self-adhesive vinyl (SAV)'],
   [/wall\s?paper|wall\s?covering|grasscloth|koroseal|linen look/i,'Wallcoverings'],
@@ -4260,6 +4277,15 @@ const TML_BRAND=new Set(["26","27","28","29","30","31","32","33","34","35","36",
 const FC_TYPE_MAP={"Astro turf":["Outdoor flooring","Astro turf"],"Aluminium":["Aluminium","Aluminium"],"Cardboard/ paper":["Cardboard/ paper","Cardboard/ paper"],"Engineered wood (plywood/ chipboard/ formply/ melamine)":["Engineered wood","Ply/ chipboard/ formply/ melamine (unspecified)"],"e-waste":["e-waste","e-waste"],"Flooring - carpet":["Indoor flooring","Carpet"],"PVC banners (Sail track)":["PVC banners","PVC banners (sail track)"],"Textiles/ fabrics":["Textiles/ fabrics","Textiles/ fabrics"],"Timber (untreated/ water-based paint)":["Timber/ wood","Timber – untreated"],"Steel/ Metals (not attached/ bonded to anything)":["Steel/ metals","Steel/ metals"],"Stone/ tiles/ porcelain/ glass":["Stone/ tiles/ glass","Stone/ tiles/ porcelain/ glass"],"Various plastics - Polycarbonate":["Plastics & foam","Polycarbonate"],"Wall panels that do not have a finish":["Engineered wood","Wall panels – no finish"],"Water based paint":["Paint & finishes","Water-based paint"],"Other single recyclable material":["Other","Other – single recyclable material"],"ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting":["Composite panels (ACM/ ACP)","ACM/ ACP – standalone or separated"],"Facades (timber sheets) finished with removable SAV":["Engineered wood","Facade sheets – removable SAV finish"],"Other composite material we will separate to recycle":["Other","Other – composite, separated"],"Acrylic/ Perspex":["Plastics & foam","Acrylic/ Perspex"],"ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated":["Composite panels (ACM/ ACP)","ACM/ ACP – bonded, not separated"],"Engineered wood (MDF/ OSB/ LVL)":["Engineered wood","MDF/ OSB/ LVL (unspecified)"],"Facades (timber sheets) finished with SAV":["Engineered wood","Facade sheets – SAV finish"],"Facades (timber sheets) with finishes (stucco/ renders)":["Engineered wood","Facade sheets – render/ stucco finish"],"Fibre cement/ plasterboard":["Linings & wall finishes","Fibre cement/ plasterboard"],"Flooring – cork/ rubber":["Indoor flooring","Cork/ rubber flooring"],"Flooring – decking, vinyl or engineered wood":["Outdoor flooring","Decking, vinyl or engineered wood flooring"],"Graphics - Self-adhesive vinyl (SAV)":["SAV","SAV (vinyl)"],"Laminate/ HPL/ compact laminate":["Engineered wood","Laminate/ HPL/ compact laminate"],"Oil/ solvent based paint":["Paint & finishes","Oil/ solvent-based paint"],"Timber (treated/ solvent-based paint)":["Timber/ wood","Treated pine (H2/ LOSP/ CCA)"],"Signage – Corflute":["Signage","Corflute"],"Wallcoverings":["Linings & wall finishes","Wallcoverings"],"XPS or polystyrene":["Plastics & foam","Foamex/ XPS hoarding sheets"]};
 // Specific lines matched from wording: brands first, then generic products that have
 // their own line. [test, TML ref] or [test, [category, line, forecast type]].
+// ACP/ ACM lines, in order. ACP bonded to ply/ another material never reports as that material.
+const ACP_LINE_RULES=[
+  [ACP_BONDED_RX,['Composite panels (ACM/ ACP)','ACM/ ACP – bonded, not separated','ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated']],
+  [ALU_PLY_RX,['Composite panels (ACM/ ACP)','ACM/ ACP – bonded, not separated','ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated']],
+  // ACM grade only where ACM/ ACP is named: AS 1530 fire ratings appear on all sorts of products
+  [new RegExp('^(?=.*'+ACP_WORD+')(?=.*(not|non)[\\s-]*(aus|australian)[\\s-]*standard)','i'),'C29'],[new RegExp('^(?=.*'+ACP_WORD+')(?=.*1530)','i'),'C12'],
+  [ACP_SEPARATED_RX,['Composite panels (ACM/ ACP)','ACM/ ACP – standalone or separated','ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting',true]],
+  [ALU_PLY_SEP_RX,['Aluminium','Aluminium','Aluminium']]
+];
 const MAT_LINE_RULES=[
   [/illuminat|light\s?box|\bneon|\bled\s+sign|back\s?lit/i,['Signage','Illuminated sign','']],[/core?flute/i,['Signage','Corflute','Signage – Corflute']],[/\bposters?\b/i,['Signage','Matte poster','']],
   [/weath\w*tex/i,'68'],[/\bdurr?a\s?panel|\bdurra\b/i,'71'],
@@ -4272,11 +4298,7 @@ const MAT_LINE_RULES=[
   [/desso[^,;]*desert/i,'41'],[/desso[^,;]*stratos/i,'42'],[/^(?=.*(tarkett|\blvt\b|vinyl|floor))(?=.*\bid\s?square)/i,'43'],[/^(?=.*(tarkett|\blvt\b|vinyl|floor))(?=.*\bid\s?tilt)/i,'44'],[/granit\s?safe/i,'45'],
   [/^(?=.*(godfrey|hirst|\bgh\b|carpet|floor|tile|broadloom))(?=.*corsica)/i,'26'],[/^(?=.*(godfrey|hirst|\bgh\b|carpet|floor|tile|broadloom))(?=.*curious path)/i,'27'],[/^(?=.*(godfrey|hirst|\bgh\b|carpet|floor|tile|broadloom))(?=.*thematic thread)/i,'28'],[/netcorp/i,'29'],[/^(?=.*(godfrey|hirst|\bgh\b|carpet|floor|tile|broadloom))(?=.*long grain)/i,'30'],
   [/evolution forest/i,'C24'],[/tetrik/i,'C13'],[/foamex/i,'C21'],[/visionary[^,;]*(digital|sav|vinyl)/i,'C28'],[/paintback|\brwbp\b/i,'60'],[/dulux[^,;]*enviro/i,'C27'],[/wattyl[^,;]*\bid\b/i,'C14'],[/fx australia/i,'C26'],[/bluescope/i,'C10'],
-  // ACP bonded to ply/ timber sheeting has its own line and never reports as plywood (8 Dec 2026)
-  [ACP_BONDED_RX,['Composite panels (ACM/ ACP)','ACM/ ACP – bonded, not separated','ACP (aluminium composite panel) bonded to ply/ timber sheeting – NOT separated']],
-  // ACM grade only where ACM/ ACP is named: AS 1530 fire ratings appear on all sorts of products
-  [/^(?=.*\b(acm|acp)\b)(?=.*(not|non)[\s-]*(aus|australian)[\s-]*standard)/i,'C29'],[/^(?=.*\b(acm|acp)\b)(?=.*1530)/i,'C12'],
-  [ACP_SEPARATED_RX,['Composite panels (ACM/ ACP)','ACM/ ACP – standalone or separated','ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting',true]],
+  ...ACP_LINE_RULES,
   [/(\bh2\b|\bh3\b|\bh4\b|losp|\bcca\b|(?<!un)treated)[^,;]*pine|pine[^,;]*(\bh2\b|\bh3\b|\bh4\b|losp|\bcca\b|(?<!un)treated)/i,'C22'],[/\bmgp\s?10\b|untreated pine/i,'C8'],
   [/marine[^,;]{0,15}\bply|\bply\w*[^;]{0,25}\bmarine/i,'C3'],[/non[\s-]*structural[^,;]{0,15}\bply|\bply\w*[^;]{0,25}\bnon[\s-]*structural/i,'C18'],[/structural[^,;]{0,15}\bply|\bply\w*[^;]{0,25}\bstructural(?![\s-]*(steel|frame|framing|timber|member|beam|post))/i,'C2'],[/form\s?ply/i,'C5'],
   [/melamine[^,;]*(particle|chip|\bpb\b)|(particle|chip)\s?board[^,;]*melamine|\bpb\b[^,;]*melamine|\blpm\b|\bmfc\b/i,'C6'],[/particle\s?board|chip\s?board/i,'C1'],
@@ -4317,9 +4339,10 @@ function matPriority(t){
 }
 // Reporting application read from element wording, for entries with none given.
 function matElementApp(text){const e=matElement(text);return e?e.app:'';}
-function matRuleLine(text){
+const ACP_FT_SEP='ACP (aluminium composite panel) – standalone, or separated from ply/ timber sheeting';
+function matRuleLine(text,rules){
   const t=String(text||'');if(!t.trim())return null;
-  for(const [re,v] of MAT_LINE_RULES){
+  for(const [re,v] of rules||MAT_LINE_RULES){
     if(!re.test(t))continue;
     if(Array.isArray(v))return{cat:v[0],line:v[1],ftype:v[2],generic:!!v[3]};
     const x=TML_MAP[v];if(x)return{cat:x[0],line:x[1],ftype:x[2]};
@@ -4344,6 +4367,10 @@ function matTypeLine(ftype,text){
 // the TML matcher; null when the wording names no clear material (stays "Other").
 function matClassifyText(){
   const ts=[...arguments].map(t=>String(t||'').trim()).filter(Boolean);
+  // ACP/ ACM named with ply always stays under ACM/ ACP, whatever it's built into (22 Dec 2026)
+  for(const t of ts){if(!ACP_PLY_RX.test(t)&&!ALU_PLY_RX.test(t))continue;
+    const r=matRuleLine(t,ACP_LINE_RULES)||{cat:'Composite panels (ACM/ ACP)',line:'ACM/ ACP – standalone or separated',ftype:ACP_FT_SEP,generic:true};
+    const g=r.generic;delete r.generic;return Object.assign({spec:!g},r);}
   // planter boxes, arches, columns and anything naming a structure report under their
   // group even where a material is named too (agreed 2 Dec 2026)
   for(const t of ts){const e=matPriority(t);if(e)return Object.assign({spec:true},e);}
@@ -4381,13 +4408,43 @@ function fcAppName(a,cat,text){
   if(/^(flooring & ramps|trims & angles)$/i.test(s))return cat==='Outdoor flooring'?'Flooring - outdoor':'Flooring - indoor';
   return FC_APP_MAP[s]||matAppName(s);
 }
+// ── Report lines (22 Dec 2026) ──
+// Plywood reports as two streams: "with a grade" (structural, non-structural, marine, or a stress/
+// veneer grade such as F17, C/D, A-bond) and "grade not given". det = what sits under the line when
+// it's expanded, on screen and in Excel: the plywood grade, or the ACP/ ACM brand.
+const PLY_GRADED='Plywood – with a grade',PLY_NOGRADE='Plywood – grade not given';
+function plyGrade(t){
+  t=String(t||'');let m;
+  if((m=t.match(/\bF\s?(4|5|7|8|11|14|17|22|27|34)\b/i)))return'F'+m[1];
+  if((m=t.match(/\b(S|A|B|C|D|AA|BB|CC)\s?\/\s?(A|B|C|D|BB|CC)\b/i)))return(m[1]+'/'+m[2]).toUpperCase();
+  if((m=t.match(/\b([AB])[\s-]?bond\b/i)))return m[1].toUpperCase()+'-bond';
+  if((m=t.match(/\b(AA|AB|AC|AD|BB|BC|BD|CC|CD|DD)(?=(\s+\w+){0,2}\s+ply)/i))||(m=t.match(/ply\w*\s+(AA|AB|AC|AD|BB|BC|BD|CC|CD|DD)\b/i))||(m=t.match(/\b(AA|AB|AC|AD|BB|BC|BD|CC|CD|DD|A|B|C|D)[\s-]+grade\b/i)))return m[1].toUpperCase()+' grade';
+  return'';
+}
+function acpBrand(t){const b=ACP_BRANDS.find(x=>new RegExp('\\b'+x[0],'i').test(String(t||'')));return b?b[1]:'';}
+function matReportLine(mt){
+  if(mt.cat==='Engineered wood'){
+    if(/^Plywood – (structural|non-structural|marine)$/.test(mt.name))return Object.assign(mt,{det:mt.name,name:PLY_GRADED});
+    if(mt.name===PLY_NOGRADE){const g=plyGrade(mt.raw);if(g)return Object.assign(mt,{det:'Plywood – '+g,name:PLY_GRADED});}
+  }
+  if(mt.cat==='Composite panels (ACM/ ACP)')return Object.assign(mt,{det:acpBrand(mt.raw)||'ACM/ ACP – brand not named'});
+  return mt;
+}
+function fcMatType(m){return matReportLine(fcMatTypeBase(m));}
+function planMatType(m){return matReportLine(planMatTypeBase(m));}
+// Field 3 picks where a material name that says ACP/ ACM (or an ACP brand) wins over the pick.
+const FC_ACP_OVER=new Set(['Aluminium','Engineered wood (plywood/ chipboard/ formply/ melamine)','Engineered wood (MDF/ OSB/ LVL)','Steel/ Metals (not attached/ bonded to anything)','Wall panels that do not have a finish','Other single recyclable material','Other composite material we will separate to recycle']);
 // Forecast material -> {cat, name (material line), ftype, raw, how: list | matched | other}
-function fcMatType(m){
+function fcMatTypeBase(m){
   const extra=[m.materialName,m.assetName].filter(Boolean).join(' ');
   if(m.detail&&m.detail!=='Other'){
     const base=matTypeLine(m.detail,extra);
     // a named product with its own line, of the same forecast type, keeps that line
     const r=matRuleLine(m.materialName);
+    if(FC_ACP_OVER.has(m.detail)&&(ACP_ANY_RX.test(m.materialName||'')||ALU_PLY_RX.test(m.materialName||''))){
+      const x=matClassifyText(m.materialName);
+      if(x&&x.cat==='Composite panels (ACM/ ACP)')return{cat:x.cat,name:x.line,ftype:x.ftype,raw:m.detail+' – '+m.materialName,how:'matched'};
+    }
     const pick=r&&r.ftype===m.detail?r:base;
     if(pick)return{cat:pick.cat,name:pick.line,ftype:m.detail,raw:m.detail+(m.materialName?' – '+m.materialName:''),how:'list'};
     return{cat:'Other',name:m.detail,ftype:m.detail,raw:m.detail,how:'list'};
@@ -4402,7 +4459,7 @@ function fcMatType(m){
 // material. Where the description only gives a broad type that agrees with a generic
 // (non-brand) ref of the same forecast type, the ref's more specific line is kept,
 // e.g. "ACM 4mm" + C12 stays "ACM/ ACP – AS 1530.1 rated".
-function planMatType(m){
+function planMatTypeBase(m){
   const t=m.tmlRef&&m.tmlRef!=='OTHER'?TML.find(x=>x.ref===m.tmlRef):null;
   const desc=String(m.name||'').trim();
   const raw=desc||(t?t.name:'')||String(m.cat||'').trim();
@@ -4415,6 +4472,8 @@ function planMatType(m){
   const d=desc?matClassifyText(desc):null;
   if(r){
     if(!d)return{cat:r.cat,name:r.line,ftype:r.ftype,raw:raw,how:'list',ref:t.ref};
+    // "Plywood" with the structural, non-structural or marine ref picked keeps that grade
+    if(d.line===PLY_NOGRADE&&/^Plywood – /.test(r.line))return{cat:r.cat,name:r.line,ftype:r.ftype,raw:raw,how:'list',ref:t.ref};
     if(!d.spec&&d.cat===r.cat&&d.ftype===r.ftype&&!TML_BRAND.has(t.ref))return{cat:r.cat,name:r.line,ftype:r.ftype,raw:raw,how:'list',ref:t.ref};
     if(d.cat===r.cat&&d.line===r.line)return{cat:r.cat,name:r.line,ftype:r.ftype,raw:raw,how:'list',ref:t.ref};
     return{cat:d.cat,name:d.line,ftype:d.ftype,raw:raw,how:'matched',ref:t.ref};
@@ -4431,7 +4490,7 @@ function fcLines(forecasts){
     for(const m of ((f&&f.materials)||[])){
       const mt=fcMatType(m),name=mt.name;
       if(!name)continue;
-      out.push({org:org,role:role,bp:bp,cat:mt.cat,name:name,ftype:mt.ftype,app:(a=>a&&a!=='Other'?a:(matElementApp([mt.raw,m.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||a))(fcAppName(m.precinctApp,mt.cat,[mt.raw,m.assetName].join(' '))),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Forecasts',oth:mt.how==='other',code:fcCode(f.id),mid:m.id,asset:m.assetName||m.precinctLocation||''});
+      out.push({org:org,role:role,bp:bp,cat:mt.cat,name:name,ftype:mt.ftype,app:(a=>a&&a!=='Other'?a:(matElementApp([mt.raw,m.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||a))(fcAppName(m.precinctApp,mt.cat,[mt.raw,m.assetName].join(' '))),raw:mt.raw,how:mt.how,det:mt.det||'',sub:mt.det||'',cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Forecasts',oth:mt.how==='other',code:fcCode(f.id),mid:m.id,asset:m.assetName||m.precinctLocation||''});
     }
   }
   return out;
@@ -4446,7 +4505,7 @@ function planLines(plans){
       for(const m of ((a&&a.materials)||[])){
         const mt=planMatType(m),name=mt.name;
         if(!name)continue;
-        out.push({org:org,role:role,bp:'',ref:mt.ref||'',cat:mt.cat,name:name,ftype:mt.ftype,app:(x=>x&&x!=='Other'?x:(matElementApp([mt.raw,a.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||x))(matAppName(m.app)),raw:mt.raw,how:mt.how,cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Plans',oth:mt.how==='other',code:planCode(p.id),aid:a.id,mid:m.id,asset:a.assetName||a.prec||''});
+        out.push({org:org,role:role,bp:'',ref:mt.ref||'',cat:mt.cat,name:name,ftype:mt.ftype,app:(x=>x&&x!=='Other'?x:(matElementApp([mt.raw,a.assetName].join(' '))||(mt.cat==='Signage'?'Signage & wayfinding':'')||x))(matAppName(m.app)),raw:mt.raw,how:mt.how,det:mt.det||'',sub:mt.det||'',cls:mt.ftype?fcMatClass(mt.ftype):'',vol:m.vol,vunit:m.vunit,stat:m.stat,statTakeBack:m.statTakeBack,src:'Plans',oth:mt.how==='other',code:planCode(p.id),aid:a.id,mid:m.id,asset:a.assetName||a.prec||''});
       }
     }
   }
@@ -4465,12 +4524,12 @@ function volReport(lines){
   for(const m of (lines||[])){
     const org=m.org,name=m.name;
     const sk=fcStream(m.stat),n=fcVolNum(m.vol),un=fcUnitNorm(m.vunit);
-    if(!sk||n==null||!un.unit){skipped.push({org:org,cat:m.cat||'',name:m.sub||name,vol:m.vol||'',vunit:m.vunit||'',stat:m.stat||'',why:!sk?'no expected status':n==null?'volume is not a plain number':'no unit'});continue;}
+    if(!sk||n==null||!un.unit){skipped.push({org:org,cat:m.cat||'',name:m.det?name+' · '+m.det:(m.sub||name),vol:m.vol||'',vunit:m.vunit||'',stat:m.stat||'',why:!sk?'no expected status':n==null?'volume is not a plain number':'no unit'});continue;}
     const v=n*un.f,u=un.unit,key=volLineKey(m)+'|'+u;
     const r=rowMap[key]||(rowMap[key]={cat:m.cat||'Other',name:name,cls:m.cls||'',unit:u,total:0,takeback:0,waste:0,unsure:0,offsite:0,lines:0,orgs:new Set(),srcs:new Set(),apps:new Set(),subs:{}});
     if(m.app)r.apps.add(m.app);
     if(!r.cls&&m.cls)r.cls=m.cls;
-    if(m.rolled)r.rolled=true;
+    if(m.rolled)r.rolled=true;if(m.det)r.det=true;
     r.total+=v;r[sk]+=v;r.lines++;r.orgs.add(org);r.srcs.add(m.src||'');if(m.how==='matched')r.matched=(r.matched||0)+1;
     const sub=m.sub||name,sbk=sub.toLowerCase()+'|'+org;
     const sb=r.subs[sbk]||(r.subs[sbk]={sub:sub,org:org,role:m.role||'',bp:m.bp||'',total:0,takeback:0,waste:0,unsure:0,offsite:0,lines:0});
@@ -4494,7 +4553,7 @@ function volReport(lines){
     const c=countMap[key]||(countMap[key]={cat:m.cat||'Other',name:m.name,cls:m.cls||'',n:0,offsite:0,takeback:0,waste:0,unsure:0,none:0,withVol:0,orgs:new Set(),srcs:new Set(),apps:new Set(),subs:{}});
     if(m.app)c.apps.add(m.app);
     if(!c.cls&&m.cls)c.cls=m.cls;
-    if(m.rolled)c.rolled=true;
+    if(m.rolled)c.rolled=true;if(m.det)c.det=true;
     c.n++;if(k)c[k]++;else c.none++;c.orgs.add(m.org);c.srcs.add(m.src||'');if(m.how==='matched')c.matched=(c.matched||0)+1;
     const sub=m.sub||m.name,sbk=sub.toLowerCase()+'|'+m.org;
     const cs=c.subs[sbk]||(c.subs[sbk]={sub:sub,org:m.org,role:m.role||'',bp:m.bp||'',n:0,offsite:0,takeback:0,waste:0,unsure:0,none:0,withVol:0,byUnit:{}});
@@ -4522,7 +4581,7 @@ function fcCountRows(rep,filter){
 function fcRankRows(rep,filter){
   const k=['offsite','takeback','waste','unsure'].includes(filter)?filter:'total';
   const by={};
-  for(const r of rep.rows){if(!(r[k]>0))continue;const key=volLineKey(r);const g=by[key]||(by[key]={cat:r.cat,name:r.name,cls:r.cls,lines:0,vols:[],srcs:new Set(),apps:new Set()});r.apps.forEach(x=>g.apps.add(x));if(r.rolled)g.rolled=true;g.vols.push(r);g.lines+=r.lines;r.srcs.forEach(x=>g.srcs.add(x));}
+  for(const r of rep.rows){if(!(r[k]>0))continue;const key=volLineKey(r);const g=by[key]||(by[key]={cat:r.cat,name:r.name,cls:r.cls,lines:0,vols:[],srcs:new Set(),apps:new Set()});r.apps.forEach(x=>g.apps.add(x));if(r.rolled)g.rolled=true;if(r.det)g.det=true;g.vols.push(r);g.lines+=r.lines;r.srcs.forEach(x=>g.srcs.add(x));}
   return Object.values(by).map(g=>{g.vols.sort((a,b)=>b.lines-a.lines||b[k]-a[k]||a.unit.localeCompare(b.unit));return g;}).sort((a,b)=>b.vols[0][k]-a.vols[0][k]||a.name.localeCompare(b.name));
 }
 function fcUnitTotalsText(byUnit,units){
@@ -4619,10 +4678,12 @@ function fcEntries(n){return n+' entr'+(n===1?'y':'ies');}
 // Each group = one material type (main row) + kids (rows behind the expand arrow):
 //   kids are split by business (when showBiz), by the specific material (rolled-up
 //   "Other") and by sizing type. A kid identical to the main row is not repeated.
+// A brand or grade is worth its own row even when it's the only one under the line.
+function volDetNamed(t){return !!t&&!/not named|not given/i.test(t);}
 function volModel(rep,flt,showBiz){
   const k=['offsite','takeback','waste','unsure'].includes(flt)?flt:'total';
   return fcRankRows(rep,flt).map(g=>{
-    const bySub=!!g.rolled,orgs=new Map(),subs=new Set(),per=[],ids=new Set();
+    const bySub=!!(g.rolled||g.det),orgs=new Map(),subs=new Set(),per=[],ids=new Set();
     g.vols.forEach(r=>{
       const agg={};
       Object.values(r.subs||{}).forEach(s=>{
@@ -4639,16 +4700,16 @@ function volModel(rep,flt,showBiz){
     });
     // The main sizing's only kid repeats the main row, unless other sizings bring in
     // another business/ material (then every contributor is listed).
-    if(per[0]&&per[0].length===1&&ids.size===1)per[0]=[];
+    if(per[0]&&per[0].length===1&&ids.size===1&&!(g.det&&volDetNamed(per[0][0].sub)))per[0]=[];
     const kids=[].concat(...per);
-    return{cat:g.cat,name:g.name,cls:g.cls,srcs:g.srcs,apps:g.apps,lines:g.lines,main:g.vols[0],vols:g.vols,orgs:orgs,subN:subs.size,rolled:bySub,kids:kids};
+    return{cat:g.cat,name:g.name,cls:g.cls,srcs:g.srcs,apps:g.apps,lines:g.lines,main:g.vols[0],vols:g.vols,orgs:orgs,subN:subs.size,rolled:!!g.rolled,det:!!g.det,kids:kids};
   });
 }
 function cntModel(rep,flt,showBiz){
   const k=['offsite','takeback','waste','unsure'].includes(flt)?flt:'n';
   const vmain={};fcRankRows(rep,'all').forEach(g=>{vmain[volLineKey(g)]=g.vols[0];});
   return fcCountRows(rep,flt).map(c=>{
-    const bySub=!!c.rolled,v=vmain[volLineKey(c)],orgs=new Map(),subs=new Set(),agg={};
+    const bySub=!!(c.rolled||c.det),v=vmain[volLineKey(c)],orgs=new Map(),subs=new Set(),agg={};
     Object.values(c.subs||{}).forEach(s=>{
       if(!(s[k]>0))return;
       if(!orgs.has(s.org))orgs.set(s.org,{role:s.role,bp:s.bp});
@@ -4659,8 +4720,8 @@ function cntModel(rep,flt,showBiz){
       if(v&&s.byUnit[v.unit])a.vol+=s.byUnit[v.unit];
     });
     let kids=Object.values(agg).sort((a,b)=>b[k]-a[k]||b.n-a.n||a.sub.localeCompare(b.sub)||a.org.localeCompare(b.org));
-    if(kids.length<2)kids=[];
-    return{cat:c.cat,name:c.name,cls:c.cls,srcs:c.srcs,apps:c.apps,c:c,v:v,orgs:orgs,subN:subs.size,rolled:bySub,kids:kids};
+    if(kids.length<2&&!(c.det&&kids[0]&&volDetNamed(kids[0].sub)))kids=[];
+    return{cat:c.cat,name:c.name,cls:c.cls,srcs:c.srcs,apps:c.apps,c:c,v:v,orgs:orgs,subN:subs.size,rolled:!!c.rolled,det:!!c.det,kids:kids};
   });
 }
 // Business label for a report row: the one business, or "N businesses".
@@ -4815,7 +4876,7 @@ function adminVolSheets(lines,o){
     groups.forEach((cg,i)=>{const m0=cg.main||{};S1.push({c:[{v:i+1,s:XS.rank},{v:cg.cat,s:XS.name},{v:cg.items.length,s:XS.int},{v:n(m0.total),s:XS.num},{v:m0.unit||'',s:XS.td}].concat(pk.map(k=>({v:n(m0[k]),s:pS[k][0]}))).concat([{v:cg.entries,s:XS.int}])});});
   }
   S1.push({ht:8,c:[]});
-  S1.push({ht:54,c:[{v:'Materials are grouped by material category, then material line, using the AO Target Materials List mapping: brand-name products keep their own line, generic products share one. Volumes in different units are never added together; each material and category is ranked on its main sizing (most entries). Key insights cover every entry in this view; the tables and the report sheet follow the pathway filter. Typed-in descriptions matched to a material are listed on the "Matched descriptions" sheet.',s:XS.note}]});M1.push('A'+S1.length+':J'+S1.length);
+  S1.push({ht:54,c:[{v:'Materials are grouped by material category, then material line, using the AO Target Materials List mapping: brand-name products keep their own line, generic products share one. Volumes in different units are never added together; each material and category is ranked on its main sizing (most entries). Key insights cover every entry in this view; the tables and the report sheet follow the pathway filter. Plywood is reported as two lines, with a grade and grade not given; ACM/ ACP brands and plywood grades are listed under their line. Typed-in descriptions matched to a material are listed on the "Matched descriptions" sheet.',s:XS.note}]});M1.push('A'+S1.length+':J'+S1.length);
   // ── Full report: category rows (outline level 0) > material lines (1) > breakdown (2, folded) ──
   const S2=[],M2=[];
   let hd;
@@ -5047,7 +5108,7 @@ function adminVolumesHtml(linesAll,top){
     if(g.vols&&g.vols.length>1)bits.push(g.vols.length+' sizing types ('+esc(g.vols.map(v=>v.unit).join(', '))+')');
     return'<br>'+(multi?chev(open):'')+muted(bits.join(' &middot; '));
   };
-  const kidTip=g=>'Show '+[merged&&g.orgs.size>1?'each business':'',g.rolled?'each material':'',g.vols&&g.vols.length>1?'the other sizing types':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
+  const kidTip=g=>'Show '+[merged&&g.orgs.size>1?'each business':'',g.rolled?'each material':g.det?(g.cat==='Engineered wood'?'each grade':'each brand'):'',g.vols&&g.vols.length>1?'the other sizing types':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' and $1');
   if(!S._fcCatClosed)S._fcCatClosed={};
   const rowOpen=(key,multi,g,ck)=>'<tr data-vcp="'+esc(ck)+'"'+(multi?' data-vk="'+esc(key)+'" onclick="adminFcToggleVol(this)" title="'+esc(kidTip(g)||'Show the breakdown')+'"':'')+' style="'+(multi?'cursor:pointer;':'')+(S._fcCatClosed[ck]?'display:none':'')+'">';
   const kidOpen=(key,ck,open)=>'<tr data-vcp="'+esc(ck)+'" data-vkp="'+esc(key)+'" style="background:#FAFBFC'+(open&&!S._fcCatClosed[ck]?'':';display:none')+'">';
@@ -5186,7 +5247,7 @@ function adminVrClear(){sessionStorage.removeItem('adminVrQ');S._fcCatClosed={};
 // is found by "ACP", "ACM" or "composite" whatever line the reporting rules give it.
 function adminMsAlias(t){
   t=String(t||'').toLowerCase();
-  return /\b(acp|acm)\b|alumin\w*\s*composite|alucobond|probond|alpolic|vitrabond|larson/.test(t)?' │ acp acm aluminium composite panel':'';
+  return ACP_ANY_RX.test(t)?' │ acp acm aluminium composite panel':'';
 }
 function adminMsOpen(tr){
   const d=tr.dataset;
